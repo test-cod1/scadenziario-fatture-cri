@@ -85,6 +85,7 @@ const TABELLE_SEZIONE = {
   analisi: ['centri_costo', 'movimenti_analisi'],
   scadenze: ['scadenze'],
   patenti: ['richieste_patenti'],
+  procedure: ['procedure_operative'],
 };
 // dati_fatturazione è di più sezioni insieme (la sezione sta nella riga).
 const TABELLE_CONDIVISE = ['dati_fatturazione'];

@@ -41,6 +41,7 @@ const TABELLE = {
   'Direttore': ['impegni_direttore', 'idee_direttore', 'telegram_collegamenti'],
   'Scadenze': ['scadenze'],
   'Analisi': ['centri_costo', 'movimenti_analisi'],
+  'Procedure': ['procedure_operative'],
 };
 
 // Chiavi da .dev.vars, stesso formato dei secret di Cloudflare (come fa

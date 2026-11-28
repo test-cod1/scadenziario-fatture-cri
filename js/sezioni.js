@@ -52,6 +52,10 @@ const ICONE = {
   // il recupero delle ville di Via Sturla.
   sturline: `<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <path d="M3 14 18 4l15 10"/><path d="M6 14v18M30 14v18M3 32h30"/><path d="M11 18v9M25 18v9"/><path d="M15 32v-7a3 3 0 0 1 6 0v7"/></svg>`,
+  // Un blocco appunti con la lista dei passi spuntati: una procedura è
+  // una sequenza di cose da fare, nell'ordine giusto.
+  procedure: `<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <rect x="6" y="5" width="24" height="28" rx="3"/><path d="M13 3h10v5H13z"/><path d="m11 15 2 2 3-3M19 16h6M11 24l2 2 3-3M19 25h6"/></svg>`,
 };
 
 export const SEZIONI = [
@@ -253,6 +257,24 @@ export const SEZIONI = [
     ],
     tour: () => import('./tour/sturline.js'),
     icona: ICONE.sturline,
+  },
+  {
+    id: 'procedure',
+    label: 'Procedure',
+    descrizione: 'Come si fa, passo per passo: le procedure del Comitato, chi se ne occupa e i documenti che servono.',
+    emoji: '📘',
+    // Un prugna scuro: non si confonde con le altre card della home e
+    // lascia il rosso allo scadenziario.
+    colore: '#86198f',
+    ombra: 'rgba(134,25,143,.22)',
+    tipo: 'interna',
+    home: '#/procedure/elenco',
+    menu: [
+      { id: 'elenco', icon: '📘', label: 'Procedure', attivoAnche: ['procedura', 'modifica'] },
+      { id: 'nuova', icon: '➕', label: 'Nuova procedura', scrive: true },
+    ],
+    tour: () => import('./tour/procedure.js'),
+    icona: ICONE.procedure,
   },
 ];
 

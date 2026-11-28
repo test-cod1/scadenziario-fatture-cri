@@ -1559,3 +1559,29 @@ dialog.pt-guida::backdrop{background:rgba(15,20,25,.45)}
 body.sola-lettura [data-scrive]{display:none!important}
 .sez-crumb .sola-lettura-chip{margin-left:4px;font-weight:600}
 body.sola-lettura :is(input,select,textarea,button):disabled{cursor:default}
+
+/* ---------- Sezione Procedure (js/procedure/) ---------- */
+.prc-gruppi{display:flex;flex-direction:column;gap:22px}
+.prc-gruppo h2{font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;color:#86198f;margin:0 0 8px;display:flex;align-items:baseline;gap:8px}
+.prc-riga{grid-template-columns:auto 1fr auto}
+.prc-ico{width:36px;height:36px;border-radius:10px;background:#fae8ff;display:grid;place-items:center;font-size:18px}
+.prc-categoria{margin:0 0 4px!important;font-size:12.5px!important;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#86198f!important}
+.prc-documento{max-width:900px}
+.prc-blocco{margin-bottom:14px}
+.prc-blocco h2{font-size:15px;margin:0 0 10px}
+.prc-blocco p{margin:0 0 8px;line-height:1.55}
+.prc-blocco p:last-child{margin-bottom:0}
+.prc-passi{margin:0;padding:0;list-style:none;counter-reset:passo;display:flex;flex-direction:column;gap:8px}
+.prc-passi li{counter-increment:passo;display:grid;grid-template-columns:30px 1fr;gap:10px;align-items:start;line-height:1.5;overflow-wrap:anywhere}
+.prc-passi li::before{content:counter(passo);width:26px;height:26px;border-radius:50%;background:#fae8ff;color:#86198f;font-weight:700;font-size:13px;display:grid;place-items:center}
+.prc-documenti{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;line-height:1.5;overflow-wrap:anywhere}
+.prc-due{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.prc-due .prc-blocco{margin-bottom:0}
+.prc-due + .prc-blocco,.prc-due + .str-elimina{margin-top:14px}
+@media print{
+  body:has(.prc-documento) .sidebar,body:has(.prc-documento) .tour-fab,body:has(.prc-documento) .toast,.prc-no-stampa{display:none!important}
+  body:has(.prc-documento) .layout{display:block}
+  body:has(.prc-documento) .main{padding:0;max-width:none}
+  .prc-documento .card{box-shadow:none;break-inside:avoid}
+  .prc-passi li::before{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}

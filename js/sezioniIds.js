@@ -28,4 +28,5 @@ export const ID_SEZIONI = [
   'scadenze',
   'patenti',
   'sturline',
+  'procedure',
 ];
