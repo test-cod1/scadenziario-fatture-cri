@@ -79,7 +79,7 @@ begin
       ('centri_costo', 'analisi'), ('movimenti_analisi', 'analisi'),
       ('scadenze', 'scadenze'),
       ('richieste_patenti', 'patenti'),
-      ('procedure_operative', 'procedure')
+      ('procedure_operative', 'procedure'), ('procedure_cartelle', 'procedure')
     ) as t(tabella, sezione)
   loop
     if to_regclass('public.' || r.tabella) is null then continue; end if;

@@ -1,14 +1,22 @@
 // ============================================================
 //  DATA LAYER della sezione PROCEDURE
 //  I permessi li fanno rispettare le RLS (supabase/patch-2026-11-28-
-//  procedure.sql): qui non si ripete nessun controllo. L'autore e la data
-//  di creazione li scrive il database, non questo file.
+//  procedure.sql e patch-2026-11-28-procedure-card.sql): qui non si ripete
+//  nessun controllo. L'autore e la data di creazione li scrive il
+//  database, non questo file.
+//
+//  Due tabelle:
+//    procedure_cartelle   le card della sezione, che possono contenere
+//                         sottocard (genitore_id) e procedure;
+//    procedure_operative  le procedure: ognuna sta in una card ed è una
+//                         to do list, con i passi spuntati in passi_fatti.
 // ============================================================
 
 const nowISO = () => new Date().toISOString();
 async function sbClient() { const { getSupabase } = await import('../../lib/supabase.js'); return getSupabase(); }
 
-const TABELLA = 'procedure_operative';
+const PROCEDURE = 'procedure_operative';
+const CARTELLE = 'procedure_cartelle';
 
 // PostgREST tronca ogni risposta a 1000 righe: si legge a blocchi.
 async function tutteLeRighe(query) {
@@ -24,11 +32,12 @@ async function tutteLeRighe(query) {
 const testo = (v) => String(v ?? '').replace(/\r\n/g, '\n').trim() || null;
 
 // Solo le colonne che la pagina può scrivere: id, autore e date di
-// sistema non partono mai dal browser.
+// sistema non partono mai dal browser. I passi spuntati si scrivono solo
+// da segna()/azzera(), non dal modulo.
 function riga(rec) {
   return {
     titolo: String(rec.titolo || '').trim(),
-    categoria: String(rec.categoria || '').trim() || 'Altro',
+    cartella_id: rec.cartella_id || null,
     scopo: testo(rec.scopo),
     passi: testo(rec.passi),
     responsabile: testo(rec.responsabile),
@@ -40,13 +49,13 @@ function riga(rec) {
 export const procedure = {
   async list() {
     const sb = await sbClient();
-    return tutteLeRighe((da, a) => sb.from(TABELLA).select('*')
-      .order('categoria', { ascending: true }).order('titolo', { ascending: true }).order('id', { ascending: true }).range(da, a));
+    return tutteLeRighe((da, a) => sb.from(PROCEDURE).select('*')
+      .order('titolo', { ascending: true }).order('id', { ascending: true }).range(da, a));
   },
 
   async get(id) {
     const sb = await sbClient();
-    const { data, error } = await sb.from(TABELLA).select('*').eq('id', id).single();
+    const { data, error } = await sb.from(PROCEDURE).select('*').eq('id', id).single();
     if (error) throw error;
     return data;
   },
@@ -59,11 +68,11 @@ export const procedure = {
     const r = riga(rec);
     if (!r.titolo) throw new Error('Dai un titolo alla procedura.');
     if (!rec.id) {
-      const { data, error } = await sb.from(TABELLA).insert(r).select().single();
+      const { data, error } = await sb.from(PROCEDURE).insert(r).select().single();
       if (error) throw error;
       return data;
     }
-    let q = sb.from(TABELLA).update({ ...r, updated_at: nowISO() }).eq('id', rec.id);
+    let q = sb.from(PROCEDURE).update({ ...r, updated_at: nowISO() }).eq('id', rec.id);
     if (rec.updated_at) q = q.eq('updated_at', rec.updated_at);
     const { data, error } = await q.select().maybeSingle();
     if (error) throw error;
@@ -71,13 +80,80 @@ export const procedure = {
     return data;
   },
 
+  // Spunta (o toglie la spunta a) un passo. Si rilegge la riga prima di
+  // scrivere, così due colleghi che spuntano passi diversi nello stesso
+  // momento non si cancellano a vicenda. updated_at non si tocca: dice
+  // quando è cambiato il testo della procedura, non quando è stata fatta.
+  async segna(id, passo, fatto, chi) {
+    const sb = await sbClient();
+    const attuale = await this.get(id);
+    const altri = (attuale.passi_fatti || []).filter(f => f.passo !== passo);
+    const passi_fatti = fatto ? [...altri, { passo, il: nowISO(), da: chi || null }] : altri;
+    const { data, error } = await sb.from(PROCEDURE).update({ passi_fatti }).eq('id', id).select().single();
+    if (error) throw error;
+    return data;
+  },
+
+  // Toglie tutte le spunte: la procedura ricomincia da capo.
+  async azzera(id) {
+    const sb = await sbClient();
+    const { data, error } = await sb.from(PROCEDURE).update({ passi_fatti: [] }).eq('id', id).select().single();
+    if (error) throw error;
+    return data;
+  },
+
   async remove(id) {
     const sb = await sbClient();
-    const { data, error } = await sb.from(TABELLA).delete().eq('id', id).select('id');
+    const { data, error } = await sb.from(PROCEDURE).delete().eq('id', id).select('id');
     if (error) throw error;
     if (!data?.length) throw new Error('Eliminazione non consentita: solo un admin della sezione può eliminare una procedura.');
   },
 };
+
+export const cartelle = {
+  async list() {
+    const sb = await sbClient();
+    return tutteLeRighe((da, a) => sb.from(CARTELLE).select('*')
+      .order('ordine', { ascending: true }).order('nome', { ascending: true }).range(da, a));
+  },
+
+  async save(rec) {
+    const sb = await sbClient();
+    const r = {
+      nome: String(rec.nome || '').trim(),
+      genitore_id: rec.genitore_id || null,
+      colore: /^#[0-9a-f]{6}$/i.test(rec.colore || '') ? rec.colore : COLORI_CARD[0],
+      ordine: Math.round(Number(rec.ordine) || 0),
+    };
+    if (!r.nome) throw new Error('Dai un nome alla card.');
+    if (!rec.id) {
+      const { data, error } = await sb.from(CARTELLE).insert(r).select().single();
+      if (error) throw error;
+      return data;
+    }
+    const { data, error } = await sb.from(CARTELLE).update({ ...r, updated_at: nowISO() }).eq('id', rec.id).select().maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error('La card è stata eliminata da un altro utente: ricarica la pagina.');
+    return data;
+  },
+
+  async remove(id) {
+    const sb = await sbClient();
+    const { data, error } = await sb.from(CARTELLE).delete().eq('id', id).select('id');
+    if (error) {
+      // 23503: la card contiene ancora sottocard o procedure.
+      if (error.code === '23503') throw new Error('La card non è vuota: sposta o elimina prima le sottocard e le procedure che contiene.');
+      throw error;
+    }
+    if (!data?.length) throw new Error('Eliminazione non consentita: solo un admin della sezione può eliminare una card.');
+  },
+};
+
+// I colori proposti per le card: scuri, come quelli della home, perché il
+// testo è bianco. Il rosso resta allo scadenziario.
+export const COLORI_CARD = ['#86198f', '#1e40af', '#0f766e', '#92400e', '#374151', '#5b21b6', '#0e7490', '#3f6212'];
+
+// ---------- Funzioni pure (le usano le viste e le prove) ----------
 
 // I passi sono scritti uno per riga; chi li incolla da un documento spesso
 // porta con sé la numerazione («1.», «2)», «- »): si toglie, la pagina
@@ -88,12 +164,56 @@ export function elencoPassi(passi) {
     .filter(Boolean);
 }
 
-// Una riga per documento; se contiene un indirizzo web, diventa un link.
+// Una riga per documento.
 export function elencoRighe(t) {
   return String(t || '').split('\n').map(r => r.trim()).filter(Boolean);
 }
 
-export const CATEGORIE_SUGGERITE = [
-  'Amministrazione', 'Acquisti', 'Contabilità', 'Personale', 'Volontari',
-  'Mezzi', 'Sicurezza', 'Privacy', 'Formazione', 'Servizi', 'Altro',
-];
+// A che punto è la to do list. Una spunta resta legata al testo del passo:
+// se il passo viene riscritto, la spunta vecchia non conta più.
+export function avanzamento(p) {
+  const passi = elencoPassi(p?.passi);
+  const fatti = new Map((p?.passi_fatti || []).map(f => [f.passo, f]));
+  const voci = passi.map(t => ({ passo: t, fatto: fatti.get(t) || null }));
+  const n = voci.filter(v => v.fatto).length;
+  return { voci, fatti: n, totale: passi.length, completa: passi.length > 0 && n === passi.length };
+}
+
+// Le card figlie dirette di una card (o le principali, con null).
+export function figlie(tutte, genitoreId) {
+  return tutte.filter(c => (c.genitore_id || null) === (genitoreId || null))
+    .sort((a, b) => (a.ordine - b.ordine) || String(a.nome).localeCompare(String(b.nome), 'it'));
+}
+
+// Il percorso dalla card principale fino a questa (per le briciole di pane).
+export function percorso(tutte, id) {
+  const perId = new Map(tutte.map(c => [c.id, c]));
+  const out = [];
+  for (let c = perId.get(id); c && out.length < 20; c = perId.get(c.genitore_id)) out.unshift(c);
+  return out;
+}
+
+// Tutte le card in ordine d'albero, con la profondità: per la tendina
+// «In quale card» del modulo.
+export function alberoPiatto(tutte) {
+  const out = [];
+  const visita = (genitore, livello) => {
+    for (const c of figlie(tutte, genitore)) {
+      out.push({ ...c, livello });
+      if (livello < 20) visita(c.id, livello + 1);
+    }
+  };
+  visita(null, 0);
+  return out;
+}
+
+// La card e tutte quelle che contiene, a qualunque profondità.
+export function discendenti(tutte, id) {
+  const out = new Set([id]);
+  let crescita = true;
+  while (crescita) {
+    crescita = false;
+    for (const c of tutte) if (c.genitore_id && out.has(c.genitore_id) && !out.has(c.id)) { out.add(c.id); crescita = true; }
+  }
+  return out;
+}

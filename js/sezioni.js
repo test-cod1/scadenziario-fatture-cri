@@ -261,7 +261,7 @@ export const SEZIONI = [
   {
     id: 'procedure',
     label: 'Procedure',
-    descrizione: 'Come si fa, passo per passo: le procedure del Comitato, chi se ne occupa e i documenti che servono.',
+    descrizione: 'Come si fa, passo per passo: le procedure del Comitato divise in card, ognuna una to do list da spuntare.',
     emoji: '📘',
     // Un prugna scuro: non si confonde con le altre card della home e
     // lascia il rosso allo scadenziario.
@@ -270,8 +270,7 @@ export const SEZIONI = [
     tipo: 'interna',
     home: '#/procedure/elenco',
     menu: [
-      { id: 'elenco', icon: '📘', label: 'Procedure', attivoAnche: ['procedura', 'modifica'] },
-      { id: 'nuova', icon: '➕', label: 'Nuova procedura', scrive: true },
+      { id: 'elenco', icon: '📘', label: 'Procedure', attivoAnche: ['cartella', 'procedura', 'modifica', 'nuova'] },
     ],
     tour: () => import('./tour/procedure.js'),
     icona: ICONE.procedure,

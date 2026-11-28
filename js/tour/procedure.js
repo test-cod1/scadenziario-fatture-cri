@@ -12,28 +12,28 @@ export function passi(ctx) {
     {
       hash: '#/procedure/elenco',
       titolo: 'Tour guidato',
-      testo: 'Un breve giro nella sezione Procedure: il manuale del Comitato, cioè come si fa una cosa, passo per passo, chi se ne occupa e quali documenti servono. Usa «Avanti» per proseguire, oppure «Salta tour» in qualsiasi momento.',
+      testo: 'Un breve giro nella sezione Procedure: il manuale del Comitato, cioè come si fa una cosa, passo per passo. Usa «Avanti» per proseguire, oppure «Salta tour» in qualsiasi momento.',
+    },
+    {
+      selettore: '.prc-griglia',
+      titolo: 'Divise in card',
+      testo: 'Come la home del portale: una card per ogni area, per esempio Mezzi. Dentro una card ci possono essere altre card (Mezzi → Messa in pista) e le procedure.' + (lettore ? '' : ' Sotto ogni card ci sono i pulsanti per rinominarla o cambiarle colore.'),
     },
     {
       selettore: '.toolbar',
       titolo: 'Ritrovare una procedura',
-      testo: 'La ricerca guarda dappertutto, anche dentro i passi e i documenti: cercando il nome di un modulo si trova la procedura che lo usa. La tendina filtra per categoria.',
-    },
-    {
-      selettore: '.prc-gruppi',
-      titolo: 'Raggruppate per categoria',
-      testo: 'Un clic su una procedura la apre da leggere, con i passi numerati e il pulsante per stamparla.' + (lettore ? '' : ' La matita apre direttamente il modulo per correggerla.'),
+      testo: 'La ricerca guarda in tutte le card, anche dentro i passaggi e i documenti: cercando il nome di un modulo si trova la procedura che lo usa.',
     },
     ...(lettore ? [] : [{
       hash: '#/procedure/nuova',
       selettore: '#f-passi',
-      titolo: 'I passi, uno per riga',
-      testo: 'Si scrivono nell\'ordine in cui si fanno, uno per riga: la numerazione la mette la pagina. Se si incolla un elenco già numerato, i numeri vecchi si tolgono da soli.',
+      titolo: 'Una to do list',
+      testo: 'I passaggi si scrivono uno per riga, nell\'ordine in cui si fanno. Aprendo la procedura diventano una lista da spuntare man mano: la spunta resta salvata, con chi l\'ha data e quando, e «Ricomincia» le toglie tutte per rifarla da capo.',
     },
     {
-      selettore: '#f-categoria',
-      titolo: 'Categorie libere',
-      testo: 'Si sceglie fra quelle suggerite o se ne scrive una nuova, senza chiedere a nessuno di aggiungerla a un elenco.',
+      selettore: '#f-cartella',
+      titolo: 'In quale card',
+      testo: 'La card in cui sta la procedura. Creandola dall\'interno di una card, è già scelta.',
     }]),
     {
       hash: '#/procedure/elenco',

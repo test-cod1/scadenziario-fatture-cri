@@ -41,6 +41,7 @@ const TABELLE = {
   idee_direttore: ['Direttore', 'Idea'],
   scadenze: ['Scadenze', 'Scadenza'],
   procedure_operative: ['Procedure', 'Procedura'],
+  procedure_cartelle: ['Procedure', 'Card'],
 };
 const SEZIONI = [...new Set(Object.values(TABELLE).map(([s]) => s))];
 
