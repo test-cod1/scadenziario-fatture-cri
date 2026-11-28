@@ -12,7 +12,7 @@
 
 import { requireUser, ruoloSezione } from '../_lib/auth.js';
 import { consumaQuota, errore429 } from '../_lib/quota.js';
-import { MODELLO_GEMINI } from '../_lib/gemini.mjs';
+import { MODELLO_GEMINI, RAGIONAMENTO_GEMINI } from '../_lib/gemini.mjs';
 import { normalizzaPartitaIva } from '../../js/lib/xmlFattura.js';
 
 const SCHEMA = {
@@ -82,6 +82,7 @@ export async function onRequestPost(context) {
       responseMimeType: 'application/json',
       responseSchema: SCHEMA,
       temperature: 0,
+      thinkingConfig: RAGIONAMENTO_GEMINI,
     },
   };
 

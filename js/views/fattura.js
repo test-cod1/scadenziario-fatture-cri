@@ -1,7 +1,7 @@
 import { fatture, pagamenti, noteCredito, impostazioni, proposte, svuotaCacheNomi } from '../data/store.js';
 import { el, clear, esc, openModal, confirmDialog, toast, fmtEuro, fmtDate, todayISO, sommaGiorniISO, parseEuro, debounce } from '../lib/ui.js';
 import { isFileFatturaElettronica, isXmlFatturaElettronica, leggiXmlFattura, parseFatturaXml, METODI } from '../lib/xmlFattura.js';
-import { renderAnteprimaFile, bannerErroreLettura, bannerAbbinamento, fileToBase64, metodoAmmesso, nuovoIdFattura, confermaSeSuperaResiduo, collegaAutocompletamento, aggiornaDopo } from '../lib/documenti.js';
+import { letturaAnticipata, renderAnteprimaFile, bannerErroreLettura, bannerAbbinamento, fileToBase64, metodoAmmesso, nuovoIdFattura, confermaSeSuperaResiduo, collegaAutocompletamento, aggiornaDopo } from '../lib/documenti.js';
 import { CAMPO_DECIMALE, testoDecimale, testoDecimaleOVuoto } from '../lib/importi.js';
 import { abbinaNotaCredito } from '../lib/soggetti.js';
 import { CODICI_TRIBUTO, CODICE_TRIBUTO_DEFAULT } from '../lib/ritenute.js';
@@ -837,6 +837,7 @@ export function apriUpload(ctx, onSaved, fileIniziali) {
   let totale = 0;       // file arrivati in totale in questa sessione
   let completate = 0;   // salvate o scartate
   let corrente = null;  // file mostrato adesso, o null se la coda è libera
+  const lettore = letturaAnticipata(estraiCampiDaFile);
 
   if (fileIniziali && fileIniziali.length) handleFiles(fileIniziali);
 
@@ -844,6 +845,7 @@ export function apriUpload(ctx, onSaved, fileIniziali) {
     for (const file of fileList) { coda.push(file); totale++; }
     aggiornaProgresso();
     avanza();
+    lettore.anticipa(coda);   // file aggiunti mentre se ne sta verificando un altro
   }
 
   function aggiornaProgresso() {
@@ -864,6 +866,7 @@ export function apriUpload(ctx, onSaved, fileIniziali) {
     corrente = coda.shift();
     aggiornaProgresso();
     mostraCorrente(corrente);
+    lettore.anticipa(coda);
   }
 
   function completaCorrente() {
@@ -919,7 +922,7 @@ export function apriUpload(ctx, onSaved, fileIniziali) {
 
     const status = box.querySelector('.u-status');
     let estrattiCorrenti = {};
-    estraiCampiDaFile(file).then(estratti => {
+    lettore.leggi(file).then(estratti => {
       estrattiCorrenti = estratti;
       status.textContent = estratti._viaAI ? 'Letto con AI — verifica prima di salvare' : 'Letto da XML — verifica prima di salvare';
       if (estratti.fornitore) box.querySelector('.i-fornitore').value = estratti.fornitore;

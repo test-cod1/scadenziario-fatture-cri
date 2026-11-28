@@ -74,6 +74,34 @@ export async function confermaSeSuperaResiduo(importo, residuo, rileggi) {
     { danger: true, okLabel: 'Registra comunque' });
 }
 
+// ============================================================
+//  Lettura anticipata dei file in coda
+// ------------------------------------------------------------
+//  Le fatture caricate insieme si controllano una alla volta, ma la lettura
+//  (AI soprattutto) richiede secondi: aspettarla solo quando tocca a quel file
+//  faceva attendere ad ogni «Salva». Mentre si verifica la fattura corrente si
+//  avvia già la lettura delle prossime `anticipo`, così arrivano pronte.
+//  Anticipo basso di proposito: ogni lettura AI consuma la quota giornaliera,
+//  e chi chiude la finestra a metà ne spreca al più quelle anticipate.
+// ============================================================
+export function letturaAnticipata(estrai, anticipo = 1) {
+  const avviate = new Map();
+  function avvia(file) {
+    if (!avviate.has(file)) {
+      const p = estrai(file);
+      // L'errore lo mostra chi la riprende con leggi(): qui si evita solo che
+      // una lettura anticipata fallita diventi un rifiuto non gestito.
+      p.catch(() => {});
+      avviate.set(file, p);
+    }
+    return avviate.get(file);
+  }
+  return {
+    leggi(file) { const p = avvia(file); avviate.delete(file); return p; },
+    anticipa(coda) { coda.slice(0, anticipo).forEach(avvia); },
+  };
+}
+
 export function fileToBase64(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
