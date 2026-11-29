@@ -358,7 +358,7 @@ export function apriPagamentoRapido(rec, ctx, onSaved) {
     <div class="form-row three" style="align-items:end">
       <div class="field"><label>Data</label><input type="date" id="qp-data" value="${todayISO()}"></div>
       <div class="field"><label>Importo (€)</label><input ${CAMPO_DECIMALE} id="qp-importo" value="${testoDecimaleOVuoto(rec._residuo)}"></div>
-      <div class="field"><label>Metodo</label><select id="qp-metodo">${METODI.map(m => `<option value="${esc(m)}" ${rec.metodo_pagamento === m ? 'selected' : ''}>${m || '—'}</option>`).join('')}</select></div>
+      <div class="field"><label>Metodo</label><select id="qp-metodo">${METODI.map(m => `<option value="${esc(m)}" ${(rec.metodo_pagamento || 'bonifico') === m ? 'selected' : ''}>${m || '—'}</option>`).join('')}</select></div>
     </div>
     <div id="qp-err" style="color:var(--danger);font-size:13px"></div>
   </div>`);
@@ -582,7 +582,7 @@ function renderPagamenti(node, rec, ctx, onChange) {
     const f = el(`<div class="form-row three" style="align-items:end">
       <div class="field"><label>Data</label><input type="date" id="p-data" value="${todayISO()}"></div>
       <div class="field"><label>Importo (€)</label><input ${CAMPO_DECIMALE} id="p-importo" value="${testoDecimaleOVuoto(rec._residuo)}"></div>
-      <div class="field"><label>Metodo</label><select id="p-metodo">${METODI.map(m => `<option value="${esc(m)}">${m || '—'}</option>`).join('')}</select></div>
+      <div class="field"><label>Metodo</label><select id="p-metodo">${METODI.map(m => `<option value="${esc(m)}" ${(rec.metodo_pagamento || 'bonifico') === m ? 'selected' : ''}>${m || '—'}</option>`).join('')}</select></div>
     </div><button class="btn primary sm" id="p-save">Registra pagamento</button>`);
     formZone.appendChild(f);
     // Il pulsante va disabilitato durante la scrittura come in tutti gli
@@ -628,9 +628,11 @@ function renderNoteCredito(node, rec, ctx, onChange) {
     row.querySelector('.rm').addEventListener('click', async () => {
       if (!await confirmDialog('Rimuovere il collegamento di questa nota di credito a questa fattura?', { danger: true, okLabel: 'Rimuovi' })) return;
       try {
-        await noteCredito.removeRiga(n.id);
+        const esito = await noteCredito.removeRiga(n.id);
         onChange(await fatture.get(rec.id));
-        toast('Nota di credito rimossa', 'ok');
+        toast(esito?.testataRimasta
+          ? 'Nota di credito tolta dalla fattura, ma il documento non è stato eliminato: avvisa chi amministra il portale'
+          : 'Nota di credito rimossa', esito?.testataRimasta ? 'err' : 'ok');
       } catch (e) { toast('Errore: ' + e.message, 'err'); }
     });
     list.appendChild(row);

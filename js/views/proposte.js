@@ -21,7 +21,7 @@ export async function renderProposte(view, ctx) {
         // Il lettore vede tutte le proposte, come l'admin, ma non le conferma
         // (policy proposte_read, patch-2026-11-27-sola-lettura.sql).
         ? 'Proposte inviate dagli operatori, in attesa che un amministratore le confermi o le rifiuti.'
-        : 'Le tue proposte di pagamento: le crei da "Fatture", cliccando sullo stato di una fattura non ancora saldata.'}</p></div></div>
+        : 'Le tue proposte di pagamento. Le crei da «Fatture»: clicca sullo stato di una fattura non ancora saldata e, nella finestra del pagamento, scegli «Proponi pagamento».'}</p></div></div>
     <div class="card" style="margin-bottom:22px">
       <div class="card-h"><span>In attesa <span class="muted" id="p-totale" style="font-weight:600"></span></span><span id="p-azioni"></span></div>
       <div class="card-b tbl-wrap" id="p-attesa"></div>
@@ -53,10 +53,14 @@ export async function renderProposte(view, ctx) {
     // Il totale si ricalcola a ogni disegno, cioè ogni volta che una
     // proposta viene aggiunta, ritirata, confermata o rifiutata.
     wrap.querySelector('#p-totale').textContent = inAttesa.length
-      ? `· ${inAttesa.length === 1 ? '1 fattura' : inAttesa.length + ' fatture'} · totale ${fmtEuro(totaleProposte(inAttesa))}` : '';
+      ? `· ${inAttesa.length === 1 ? '1 proposta' : inAttesa.length + ' proposte'} · totale ${fmtEuro(totaleProposte(inAttesa))}` : '';
     const az = wrap.querySelector('#p-azioni');
     clear(az);
-    if (inAttesa.length) {
+    // L'operatore vede solo le proprie proposte (RLS): un «totale per il
+    // presidente» fatto da lui sembrerebbe complessivo senza esserlo. Il
+    // testo lo preparano l'admin o chi ha la sola visualizzazione, che le
+    // vedono tutte.
+    if (inAttesa.length && (isAdmin || ctx.solaLettura)) {
       const b = el(`<button class="btn ghost sm" title="Il messaggio con le fatture proposte e il totale, da copiare e mandare al presidente">✉️ Testo per il presidente</button>`);
       b.addEventListener('click', () => apriTestoPresidente(inAttesa));
       az.appendChild(b);
@@ -114,7 +118,7 @@ function renderInAttesa(node, righe, ctx, ricarica) {
     tbody.appendChild(tr);
   }
   table.appendChild(el(`<tfoot><tr style="font-weight:700">
-    <td colspan="3">Totale proposto (${righe.length === 1 ? '1 fattura' : righe.length + ' fatture'})</td>
+    <td colspan="3">Totale proposto (${righe.length === 1 ? '1 proposta' : righe.length + ' proposte'})</td>
     <td class="money money-col">${fmtEuro(totaleProposte(righe))}</td>
     <td colspan="${vedeTutte ? 5 : 4}"></td>
   </tr></tfoot>`));

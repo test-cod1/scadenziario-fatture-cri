@@ -31,7 +31,7 @@ export async function apriEditorAttiva(id, ctx, onSaved) {
   try {
     rec = id ? await fattureAttive.get(id) : {
       cliente: '', numero_fattura: '', data_fattura: todayISO(), importo: '',
-      stato: 'da_incassare', metodo_incasso: '', note: '', data_sollecito: '', estratta_da_ai: false,
+      stato: 'da_incassare', metodo_incasso: METODO_INCASSO_PREDEFINITO, note: '', data_sollecito: '', estratta_da_ai: false,
     };
   } catch (e) {
     toast('Impossibile aprire la fattura: ' + e.message, 'err');
@@ -412,9 +412,11 @@ function renderNoteCreditoAttive(node, rec, ctx, onChange) {
     row.querySelector('.rm').addEventListener('click', async () => {
       if (!await confirmDialog('Rimuovere il collegamento di questa nota di credito a questa fattura?', { danger: true, okLabel: 'Rimuovi' })) return;
       try {
-        await noteCreditoAttive.removeRiga(n.id);
+        const esito = await noteCreditoAttive.removeRiga(n.id);
         onChange(await fattureAttive.get(rec.id));
-        toast('Nota di credito rimossa', 'ok');
+        toast(esito?.testataRimasta
+          ? 'Nota di credito tolta dalla fattura, ma il documento non è stato eliminato: avvisa chi amministra il portale'
+          : 'Nota di credito rimossa', esito?.testataRimasta ? 'err' : 'ok');
       } catch (e) { toast('Errore: ' + e.message, 'err'); }
     });
     list.appendChild(row);
@@ -664,7 +666,7 @@ export function apriUploadAttive(ctx, onSaved, fileIniziali) {
             <div class="field"><label>Importo €</label><input ${CAMPO_DECIMALE} class="i-importo"></div>
           </div>
           <div class="u-fields" style="margin-top:8px">
-            <div class="field"><label>Metodo</label><select class="i-metodo">${METODI.map(m => `<option value="${esc(m)}">${m || '—'}</option>`).join('')}</select></div>
+            <div class="field"><label>Metodo</label><select class="i-metodo">${METODI.map(m => `<option value="${esc(m)}" ${m === METODO_INCASSO_PREDEFINITO ? 'selected' : ''}>${m || '—'}</option>`).join('')}</select></div>
             <div class="field" style="grid-column:span 2"><label>Note</label><input type="text" class="i-note"></div>
           </div>
           <div style="display:flex;gap:8px;margin-top:12px">

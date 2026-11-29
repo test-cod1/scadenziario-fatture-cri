@@ -17,10 +17,15 @@ export async function contaSupportoDaGestire() {
   return (data || []).filter(supportoDaGestire).length;
 }
 
-// Il numerino accanto a «Patenti» nel menu laterale.
+// Il numerino accanto a «Patenti» nel menu laterale e, dentro la sezione,
+// anche sulla voce «Richieste» del suo menu: sul telefono è l'unico dei tre
+// posti in vista (la voce di sezione e il titolo .sez-titolo sono nascosti).
 export function segnaNelMenu(n) {
   const dentro = location.hash.startsWith('#/patenti');
-  const posti = [...document.querySelectorAll('[data-nav-sezione="patenti"]'), ...(dentro ? document.querySelectorAll('.sez-titolo') : [])];
+  const posti = [
+    ...document.querySelectorAll('[data-nav-sezione="patenti"]'),
+    ...(dentro ? document.querySelectorAll('.sez-titolo, .nav a[data-nav="richieste"]') : []),
+  ];
   posti.forEach(a => {
     a.querySelector('.nav-avviso')?.remove();
     if (!n) return;

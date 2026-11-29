@@ -54,10 +54,30 @@ function caricaLibreria() {
   return _libreria;
 }
 
+// «JWT issued at future» (PGRST303): subito dopo un accesso o un rinnovo del
+// token, l'orologio del server dati di Supabase può essere qualche secondo
+// indietro rispetto a quello di autenticazione, e un token valido viene
+// rifiutato. Basta aspettare: la richiesta si ripete da sola con attese
+// crescenti. Visto il 29/11/2026: all'avvio la lettura del profilo falliva
+// così e compariva «Impossibile verificare l'account». Solo questo messaggio:
+// lo stesso codice copre anche il token scaduto, che aspettando non guarisce.
+const ATTESE_JWT_FUTURO = [1000, 2000, 4000, 8000];
+
+async function fetchConOrologioTollerante(input, init) {
+  for (let tentativo = 0; ; tentativo++) {
+    const risposta = await fetch(input, init);
+    if (risposta.status !== 401 || tentativo >= ATTESE_JWT_FUTURO.length) return risposta;
+    let corpo = '';
+    try { corpo = await risposta.clone().text(); } catch { return risposta; }
+    if (!/issued at future/i.test(corpo)) return risposta;
+    await new Promise(r => setTimeout(r, ATTESE_JWT_FUTURO[tentativo]));
+  }
+}
+
 export async function getSupabase() {
   if (_client) return _client;
   const { createClient } = await caricaLibreria();
-  _client = createClient(CONFIG.supabase.url, CONFIG.supabase.anonKey);
+  _client = createClient(CONFIG.supabase.url, CONFIG.supabase.anonKey, { global: { fetch: fetchConOrologioTollerante } });
   proteggiScritture(_client);
   return _client;
 }

@@ -21,10 +21,25 @@ const TIPO_LABEL = { passiva: { t: 'Passiva', cls: '' }, attiva: { t: 'Attiva', 
 // più recente, con un filtro per tipologia invece di due pagine separate.
 // Il chiamante (Impostazioni, unico punto d'accesso — già riservato agli
 // admin) fornisce il nodo dove disegnare le righe e il <select> del filtro.
+// Righe lette per tabella: le ultime LIMITE di ciascuna.
+const LIMITE = 300;
+
 export async function renderRegistroModifiche(zone, selectTipo, ctx) {
   let righe = [];
+  // Data da cui la vista «Tutte» è completa. Ogni tabella dà le sue ultime
+  // 300 righe: se le passive coprono un mese e le attive un anno, unendole
+  // senza tagliare comparivano attive vecchie di mesi senza le passive dello
+  // stesso periodo, e il registro sembrava completo senza esserlo. Si taglia
+  // quindi alla più recente fra le due righe più vecchie di una lista piena.
+  let soglia = '';
   try {
-    const [passive, attive] = await Promise.all([logModifiche.list(), logModificheAttive.list()]);
+    const [passive, attive] = await Promise.all([logModifiche.list({ limit: LIMITE }), logModificheAttive.list({ limit: LIMITE })]);
+    for (const lista of [passive, attive]) {
+      if (lista.length >= LIMITE) {
+        const piuVecchia = lista[lista.length - 1].created_at || '';
+        if (piuVecchia > soglia) soglia = piuVecchia;
+      }
+    }
     righe = [
       ...passive.map(r => ({ ...r, _tipo: 'passiva', _soggetto: r.fornitore_snapshot })),
       ...attive.map(r => ({ ...r, _tipo: 'attiva', _soggetto: r.cliente_snapshot })),
@@ -35,7 +50,11 @@ export async function renderRegistroModifiche(zone, selectTipo, ctx) {
     return;
   }
 
-  const refresh = () => renderRighe(zone, selectTipo.value ? righe.filter(r => r._tipo === selectTipo.value) : righe);
+  const refresh = () => {
+    if (selectTipo.value) { renderRighe(zone, righe.filter(r => r._tipo === selectTipo.value)); return; }
+    renderRighe(zone, soglia ? righe.filter(r => (r.created_at || '') >= soglia) : righe);
+    if (soglia) zone.prepend(el(`<p class="muted" style="font-size:13px;margin:0 0 10px">Sono mostrate le operazioni dal ${esc(fmtDateTime(soglia))}: per vedere quelle precedenti scegli nel filtro «Solo fatture passive» o «Solo fatture attive».</p>`));
+  };
   selectTipo.addEventListener('change', refresh);
   refresh();
 }

@@ -66,3 +66,19 @@ prova('intestazione: aria-sort e freccia della colonna attiva', () => {
   const altra = thOrdinabile('Fornitore', 'fornitore', { campo: 'importo', dir: 'desc' });
   vero(altra.includes('aria-sort="none"') && altra.includes('data-sort="fornitore"'));
 });
+
+prova('a parità di data si ordina per numero, nella stessa direzione', () => {
+  const COL = {
+    numero: { get: f => f.numero, tipo: 'testo' },
+    data:   { get: f => f.data, tipo: 'data', spareggio: 'numero' },
+  };
+  const stessoGiorno = [
+    { id: 'a', numero: '327', data: '2026-11-26' },
+    { id: 'b', numero: '325', data: '2026-11-26' },
+    { id: 'c', numero: '328', data: '2026-11-26' },
+    { id: 'd', numero: '300', data: '2026-11-20' },
+    { id: 'e', numero: '326', data: '2026-11-26' },
+  ];
+  uguale(ids(ordinaRighe(stessoGiorno, { campo: 'data', dir: 'desc' }, COL)), 'c,a,e,b,d');
+  uguale(ids(ordinaRighe(stessoGiorno, { campo: 'data', dir: 'asc' }, COL)), 'd,b,e,a,c');
+});

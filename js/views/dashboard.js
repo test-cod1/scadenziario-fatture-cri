@@ -44,9 +44,9 @@ const ORDINE_STATO = { da_pagare: 0, pagata_parziale: 1, pagata: 2, stornata: 3 
 const COLONNE = {
   fornitore: { get: f => f.fornitore, tipo: 'testo' },
   numero:    { get: f => f.numero_fattura, tipo: 'testo' },
-  data:      { get: f => f.data_fattura, tipo: 'data' },
+  data:      { get: f => f.data_fattura, tipo: 'data', spareggio: 'numero' },
   importo:   { get: f => f.importo, tipo: 'numero' },
-  scadenza:  { get: f => f.scadenza, tipo: 'data' },
+  scadenza:  { get: f => f.scadenza, tipo: 'data', spareggio: 'numero' },
   stato:     { get: f => ORDINE_STATO[f.stato], tipo: 'numero' },
   residuo:   { get: f => f._residuo, tipo: 'numero' },
 };
@@ -487,11 +487,15 @@ export async function renderDashboard(view, ctx) {
     btn.addEventListener('click', async () => {
       const old = btn.innerHTML;
       btn.disabled = true; btn.innerHTML = '<span class="spinner sm"></span> Preparazione…';
+      // La finestra del PDF si apre subito, dentro il clic: aperta dopo aver
+      // scaricato archivio e modulo, il browser la bloccherebbe come popup.
+      const finestra = esporta.startsWith('exportPDF') ? window.open('', '_blank') : null;
+      if (finestra) finestra.document.write('<p style="font-family:Arial,sans-serif;padding:24px">Preparazione del PDF…</p>');
       try {
         const [righe, modulo] = await Promise.all([righeDaEsportare(), import('../lib/export.js')]);
-        modulo[esporta](righe);
+        modulo[esporta](righe, undefined, finestra);
       }
-      catch (e) { toast('Errore nell\'export: ' + e.message, 'err'); }
+      catch (e) { finestra?.close(); toast('Errore nell\'export: ' + e.message, 'err'); }
       finally { btn.disabled = false; btn.innerHTML = old; }
     });
   }
@@ -628,7 +632,7 @@ function renderTable(node, righe, ctx, ricarica, proposteInAttesa, sort, onSort,
         ${nProposte ? `<span class="chip" title="${isAdmin || lettore ? 'In attesa di conferma' : 'Hai già una proposta in attesa per questa fattura'}" style="margin-left:4px">📨 ${nProposte}</span>` : ''}
       </td>
       <td class="money money-col">${fmtEuro(f._residuo)}</td>
-      <td style="text-align:right"><button class="btn ghost sm" data-edit${lettore ? ' title="Apri la fattura">👁' : '>✏️'}</button></td>
+      <td style="text-align:right"><button class="btn ghost sm" data-edit${lettore ? ' title="Apri la fattura" aria-label="Apri la fattura">👁' : ' title="Modifica la fattura" aria-label="Modifica la fattura">✏️'}</button></td>
     </tr>`);
     rendiCliccabile(tr, (e) => { if (!e.target.closest('[data-edit]') && !e.target.closest('[data-stato]') && !e.target.closest('[data-sel-cella]')) apriEditor(f.id, ctx, ricarica); });
     // Tutta la cella della casella la spunta (bersaglio più comodo), senza

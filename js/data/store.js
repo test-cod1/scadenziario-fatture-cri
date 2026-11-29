@@ -22,16 +22,22 @@ async function sbClient() { const { getSupabase } = await import('../lib/supabas
 // Vero dopo un «Esci» chiesto qui: la fine della sessione è voluta e non va
 // trattata come una sessione scaduta (vedi auth.alTerminareSessione).
 let uscitaVolontaria = false;
+// Errore vero (rete, JWT rifiutato, servizio giù) ≠ profilo assente: chi
+// ignorava l'errore trattava un utente attivo come «in attesa» e gli
+// mostrava «Account non ancora abilitato». Qui l'errore si rilancia; solo
+// «nessuna riga» (PGRST116 di .single()) vale come profilo assente.
 async function sbProfile(sb, userId) {
-  const { data } = await sb.from('profili').select('*').eq('id', userId).single();
-  return data;
+  const { data, error } = await sb.from('profili').select('*').eq('id', userId).single();
+  if (error && error.code !== 'PGRST116') throw error;
+  return data || null;
 }
 
 // Permessi di sezione dell'utente, nella forma { scadenziario: 'admin', … }.
 // La policy autor_self lascia leggere a ciascuno le proprie righe, quindi
 // questa lettura funziona per chiunque abbia fatto il login.
 async function sbAutorizzazioni(sb, userId) {
-  const { data } = await sb.from('autorizzazioni').select('sezione, ruolo').eq('utente_id', userId);
+  const { data, error } = await sb.from('autorizzazioni').select('sezione, ruolo').eq('utente_id', userId);
+  if (error) throw error;
   const out = {};
   for (const r of data || []) out[r.sezione] = r.ruolo;
   return out;
@@ -45,14 +51,36 @@ async function sbAutorizzazioni(sb, userId) {
 // legge con ruoloIn() di js/sezioni.js. Attenzione: le viste dello
 // scadenziario ricevono un ctx.user in cui `ruolo` è già il ruolo NELLA
 // SEZIONE (vedi app.js), non quello di portale.
-function utenteDaProfilo(authUser, prof, sezioni) {
+//
+// Se profilo o autorizzazioni non si sono potuti LEGGERE (errore di rete,
+// JWT rifiutato…) l'utente torna comunque, ma con `erroreProfilo` valorizzato
+// e senza alcun permesso: app.js mostra «Impossibile verificare l'account»
+// invece di «Account non ancora abilitato», che vale solo per un profilo
+// letto davvero con ruolo in_attesa (o assente senza errori).
+function utenteDaProfilo(authUser, prof, sezioni, erroreProfilo = null) {
   return {
     id: authUser.id, email: authUser.email,
     nome: prof?.nome || authUser.email,
-    ruoloPortale: prof?.ruolo || 'in_attesa',
-    sezioni: sezioni || {},
-    deveCambiarePassword: !!prof?.deve_cambiare_password,
+    ruoloPortale: erroreProfilo ? 'in_attesa' : (prof?.ruolo || 'in_attesa'),
+    sezioni: erroreProfilo ? {} : (sezioni || {}),
+    deveCambiarePassword: !erroreProfilo && !!prof?.deve_cambiare_password,
+    erroreProfilo,
   };
+}
+
+// Legge profilo e autorizzazioni insieme: un errore in una delle due non
+// diventa un utente «in attesa», ma un utente con erroreProfilo.
+async function leggiUtente(sb, authUser) {
+  try {
+    const [prof, sezioni] = await Promise.all([
+      sbProfile(sb, authUser.id),
+      sbAutorizzazioni(sb, authUser.id),
+    ]);
+    return utenteDaProfilo(authUser, prof, sezioni);
+  } catch (e) {
+    console.error('Lettura del profilo non riuscita:', e);
+    return utenteDaProfilo(authUser, null, null, e?.message || String(e) || 'errore sconosciuto');
+  }
 }
 
 export const auth = {
@@ -60,11 +88,7 @@ export const auth = {
     const sb = await sbClient();
     const { data } = await sb.auth.getUser();
     if (!data.user) return null;
-    const [prof, sezioni] = await Promise.all([
-      sbProfile(sb, data.user.id),
-      sbAutorizzazioni(sb, data.user.id),
-    ]);
-    return utenteDaProfilo(data.user, prof, sezioni);
+    return leggiUtente(sb, data.user);
   },
   async signIn(identificativo, password) {
     const sb = await sbClient();
@@ -76,11 +100,7 @@ export const auth = {
       ({ data, error } = await sb.auth.setSession({ access_token: sessione.access_token, refresh_token: sessione.refresh_token }));
     }
     if (error) throw error;
-    const [prof, sezioni] = await Promise.all([
-      sbProfile(sb, data.user.id),
-      sbAutorizzazioni(sb, data.user.id),
-    ]);
-    return utenteDaProfilo(data.user, prof, sezioni);
+    return leggiUtente(sb, data.user);
   },
   async signOut() {
     uscitaVolontaria = true;
@@ -494,9 +514,17 @@ export const noteCredito = {
     if (error) throw error;
     const { count, error: errCount } = await sb.from('note_credito_righe')
       .select('id', { count: 'exact', head: true }).eq('nota_credito_id', riga.nota_credito_id);
-    if (!errCount && count === 0) {
-      await sb.from('note_credito').delete().eq('id', riga.nota_credito_id);
+    // La riga è già tolta: un errore qui non va fatto vedere come se lo
+    // storno non fosse stato rimosso. Ma una testata rimasta senza righe è
+    // invisibile in tutte le viste, quindi almeno lo si scrive in console e
+    // si riprova la pulizia alla prossima occasione (chi chiama riceve
+    // testataRimasta: true).
+    if (errCount) { console.error('Nota di credito: conteggio delle righe non riuscito', errCount); return { testataRimasta: true }; }
+    if (count === 0) {
+      const { error: errTestata } = await sb.from('note_credito').delete().eq('id', riga.nota_credito_id);
+      if (errTestata) { console.error('Nota di credito: testata rimasta senza righe', riga.nota_credito_id, errTestata); return { testataRimasta: true }; }
     }
+    return { testataRimasta: false };
   },
 };
 

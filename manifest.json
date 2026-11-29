@@ -1,7 +1,7 @@
 {
   "name": "Amministrazione · Croce Rossa Italiana — Comitato di Genova",
   "short_name": "Amministrazione",
-  "description": "Strumenti amministrativi del Comitato di Genova della Croce Rossa Italiana: scadenziario fatture, formazione esterna, trasporti lunghi, assistenze sanitarie e straordinari",
+  "description": "Portale amministrativo del Comitato di Genova della Croce Rossa Italiana: scadenziario, formazione esterna, trasporti lunghi, assistenze sanitarie, straordinari, direttore, analisi, scadenze, patenti, Progetto Sturline e procedure",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

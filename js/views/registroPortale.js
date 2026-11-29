@@ -20,6 +20,7 @@ const TABELLE = {
   note_credito_righe: ['Scadenziario', 'Storno su fattura passiva'],
   impostazioni: ['Scadenziario', 'Impostazioni'],
   proposte_pagamento: ['Scadenziario', 'Proposta di pagamento'],
+  ritenute_versamenti: ['Scadenziario', 'Versamento ritenuta'],
   fatture_attive: ['Scadenziario', 'Fattura attiva'],
   incassi: ['Scadenziario', 'Incasso'],
   note_credito_attive: ['Scadenziario', 'Nota di credito (attive)'],
@@ -32,6 +33,11 @@ const TABELLE = {
   preventivi_formazione: ['Formazione', 'Preventivo'],
   clienti_formazione: ['Formazione', 'Cliente'],
   impostazioni_formazione: ['Formazione', 'Impostazioni'],
+  corsi_formazione: ['Formazione', 'Corso'],
+  // Link «dati di fatturazione» mandati al cliente: la tabella è unica per
+  // Formazione, Assistenze e Trasporti, e la sezione sta nella colonna
+  // `sezione` della riga (vedi SEZIONE_DA_RIGA). Qui il valore di riserva.
+  dati_fatturazione: ['Formazione', 'Dati di fatturazione'],
   dipendenti_straordinari: ['Straordinari', 'Dipendente'],
   straordinari: ['Straordinari', 'Registrazione'],
   impostazioni_straordinari: ['Straordinari', 'Impostazioni'],
@@ -40,10 +46,39 @@ const TABELLE = {
   movimenti_analisi: ['Analisi', 'Movimento'],
   idee_direttore: ['Direttore', 'Idea'],
   scadenze: ['Scadenze', 'Scadenza'],
+  richieste_patenti: ['Patenti', 'Richiesta'],
   procedure_operative: ['Procedure', 'Procedura'],
   procedure_cartelle: ['Procedure', 'Card'],
 };
-const SEZIONI = [...new Set(Object.values(TABELLE).map(([s]) => s))];
+// Tabelle condivise fra più sezioni: valore della colonna `sezione` della
+// riga → sezione del registro.
+const SEZIONE_DA_RIGA = {
+  dati_fatturazione: { formazione: 'Formazione', assistenze: 'Assistenze', trasporti: 'Trasporti' },
+};
+const SEZIONI = [...new Set([
+  ...Object.values(TABELLE).map(([s]) => s),
+  ...Object.values(SEZIONE_DA_RIGA).flatMap(m => Object.values(m)),
+])];
+
+function sezioneDi(r) {
+  const mappa = SEZIONE_DA_RIGA[r.tabella];
+  const daRiga = mappa && mappa[(r.dopo || r.prima)?.sezione];
+  return daRiga || (TABELLE[r.tabella] || ['—'])[0];
+}
+
+// Filtro «Sezione» in sintassi PostgREST: le tabelle della sezione più, per
+// le tabelle condivise, le righe la cui colonna `sezione` è quella giusta
+// (in `dopo`, o in `prima` per le cancellazioni).
+function filtroSezione(sezione) {
+  const parti = [];
+  const proprie = Object.keys(TABELLE).filter(t => TABELLE[t][0] === sezione && !SEZIONE_DA_RIGA[t]);
+  if (proprie.length) parti.push(`tabella.in.(${proprie.join(',')})`);
+  for (const [t, mappa] of Object.entries(SEZIONE_DA_RIGA)) {
+    const valori = Object.keys(mappa).filter(v => mappa[v] === sezione);
+    for (const v of valori) parti.push(`and(tabella.eq.${t},or(dopo->>sezione.eq.${v},prima->>sezione.eq.${v}))`);
+  }
+  return parti.join(',');
+}
 
 const AZIONI = {
   inserimento: { t: 'Inserimento', ic: '➕', cls: 'ok' },
@@ -71,12 +106,17 @@ async function sb() { const { getSupabase } = await import('../lib/supabase.js')
 async function carica({ sezione, azione, testo, prima }) {
   const client = await sb();
   let q = client.from('registro').select('*').order('id', { ascending: false }).limit(PAGINA);
-  if (sezione) q = q.in('tabella', Object.keys(TABELLE).filter(t => TABELLE[t][0] === sezione));
   if (azione) q = q.eq('azione', azione);
+  // Sezione e testo sono entrambi degli «or»: si uniscono in UN solo
+  // parametro (and di due or) invece di affidarsi a due parametri `or`.
+  const gruppi = [];
+  if (sezione) gruppi.push(filtroSezione(sezione));
   if (testo) {
     const t = testo.replace(/[%_,()]/g, ' ').trim();
-    if (t) q = q.or(`utente_email.ilike.%${t}%,utente_nome.ilike.%${t}%,riga_id.ilike.%${t}%`);
+    if (t) gruppi.push(`utente_email.ilike.%${t}%,utente_nome.ilike.%${t}%,riga_id.ilike.%${t}%`);
   }
+  if (gruppi.length === 1) q = q.or(gruppi[0]);
+  else if (gruppi.length === 2) q = q.or(`and(or(${gruppi[0]}),or(${gruppi[1]}))`);
   if (prima) q = q.lt('id', prima);
   const { data, error } = await q;
   if (error) throw error;
@@ -157,7 +197,8 @@ export async function renderRegistroPortale(view, ctx) {
 }
 
 function riga(r) {
-  const [sezione, cosa] = TABELLE[r.tabella] || ['—', r.tabella];
+  const cosa = (TABELLE[r.tabella] || [null, r.tabella])[1];
+  const sezione = sezioneDi(r);
   const a = AZIONI[r.azione] || { t: r.azione, ic: '•', cls: '' };
   const nome = descrivi(r.dopo) || descrivi(r.prima);
   const dettaglio = r.azione === 'modifica' && r.campi?.length

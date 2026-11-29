@@ -15,16 +15,26 @@ function vuoto(v) {
 }
 
 // Restituisce una copia ordinata; con `sort` nullo lascia l'ordine di arrivo.
+// Una colonna può dichiarare `spareggio: '<altra colonna>'`: a parità di
+// valore si ordina su quella, nella stessa direzione. Serve alla data: le
+// fatture dello stesso giorno uscivano in ordine casuale (327, 326, 325,
+// 328) invece che per numero.
 export function ordinaRighe(righe, sort, colonne) {
   const col = sort && colonne[sort.campo];
   if (!col) return righe;
   const segno = sort.dir === 'desc' ? -1 : 1;
-  return [...righe].sort((a, b) => {
-    const va = col.get(a), vb = col.get(b);
+  const confronta = (c, a, b) => {
+    const va = c.get(a), vb = c.get(b);
     const aVuoto = vuoto(va), bVuoto = vuoto(vb);
-    if (aVuoto || bVuoto) return aVuoto === bVuoto ? 0 : (aVuoto ? 1 : -1);
-    const c = col.tipo === 'numero' ? Number(va) - Number(vb) : confrontoTesto(String(va), String(vb));
-    return c * segno;
+    if (aVuoto || bVuoto) return { v: aVuoto === bVuoto ? 0 : (aVuoto ? 1 : -1), vuoto: true };
+    return { v: c.tipo === 'numero' ? Number(va) - Number(vb) : confrontoTesto(String(va), String(vb)), vuoto: false };
+  };
+  const spareggio = col.spareggio && colonne[col.spareggio];
+  return [...righe].sort((a, b) => {
+    const r = confronta(col, a, b);
+    if (r.v !== 0 || !spareggio) return r.vuoto ? r.v : r.v * segno;
+    const s = confronta(spareggio, a, b);
+    return s.vuoto ? s.v : s.v * segno;
   });
 }
 

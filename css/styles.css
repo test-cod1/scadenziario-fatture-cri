@@ -1632,3 +1632,37 @@ body.sola-lettura :is(input,select,textarea,button):disabled{cursor:default}
 
 /* Saldo negativo dei centri di costo (Analisi e link pubblico). */
 .stat.danger{border-left:4px solid var(--danger)}
+
+/* ---------- iPhone installato come app (PWA) ----------
+   index.html chiede viewport-fit=cover e la barra di stato
+   black-translucent: la pagina va sotto la tacca, l'orologio e la barra
+   della home. I margini env(safe-area-inset-*) la riportano nella zona
+   utile; altrove valgono 0 e non cambia niente. */
+.sidebar{padding-top:calc(18px + env(safe-area-inset-top, 0px));padding-left:calc(14px + env(safe-area-inset-left, 0px));padding-bottom:calc(18px + env(safe-area-inset-bottom, 0px))}
+.main{padding-top:calc(26px + env(safe-area-inset-top, 0px));padding-right:calc(30px + env(safe-area-inset-right, 0px))}
+/* Avviso «versione nuova»: la posizione sta qui e non nello style in linea,
+   per poterla alzare sul telefono. */
+.avviso-aggiornamento{bottom:calc(20px + env(safe-area-inset-bottom, 0px))}
+.toast{bottom:calc(20px + env(safe-area-inset-bottom, 0px))}
+@media(max-width:820px){
+  .sidebar{padding:6px calc(6px + env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) calc(6px + env(safe-area-inset-left, 0px))}
+  .main{padding:calc(18px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) calc(130px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px))}
+  .menu-mobile{top:calc(10px + env(safe-area-inset-top, 0px));right:calc(12px + env(safe-area-inset-right, 0px))}
+  .menu-mobile-pannello{top:calc(56px + env(safe-area-inset-top, 0px));right:calc(12px + env(safe-area-inset-right, 0px));max-height:calc(100vh - 56px - 130px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));overflow-y:auto}
+  .tour-fab{bottom:calc(130px + env(safe-area-inset-bottom, 0px))}
+  .barra-selezione{bottom:calc(120px + env(safe-area-inset-bottom, 0px))}
+  /* Toast e avviso «versione nuova» sopra la barra in basso: 130px come il
+     pulsante del tour, perché nello scadenziario la barra (con lo switch
+     Passive/Attive come prima riga) arriva a ~110px. */
+  .toast,.avviso-aggiornamento{bottom:calc(130px + env(safe-area-inset-bottom, 0px))}
+  /* Col pulsante del tour in vista (46px a bottom:130px, a destra) si sale
+     sopra di lui: largo quasi quanto lo schermo, il toast lo coprirebbe. */
+  body:has(.tour-fab:not([hidden])) .toast,
+  body:has(.tour-fab:not([hidden])) .avviso-aggiornamento{bottom:calc(186px + env(safe-area-inset-bottom, 0px))}
+}
+/* Numerino delle richieste di supporto (Patenti) sulla voce «Richieste»
+   della barra in basso: voci in colonna, quindi sull'angolo dell'icona. */
+@media(max-width:820px){
+  .nav a:has(> .nav-avviso){position:relative}
+  .nav a > .nav-avviso{position:absolute;top:2px;left:calc(50% + 6px);margin:0;min-width:18px;height:18px;padding:0 5px;font-size:11px}
+}

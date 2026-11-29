@@ -21,7 +21,7 @@ export async function renderImpostazioni(view, ctx) {
       <div class="field" style="max-width:260px">
         <label>Scadenza di default (giorni)</label>
         <input type="number" min="0" step="1" id="giorni">
-        <div class="hint">Se una fattura non riporta una data di scadenza (lettura AI, XML o inserimento manuale), viene calcolata automaticamente come data fattura + questo numero di giorni.</div>
+        <div class="hint">Se una fattura non riporta una data di scadenza (lettura AI, XML o inserimento manuale), viene calcolata automaticamente come data fattura + questo numero di giorni. Lo stesso numero vale anche per le Fatture Attive: oltre questi giorni dall'emissione, una fattura non incassata compare nell'avviso «emesse da oltre N giorni e non ancora incassate».</div>
       </div>
       <button class="btn primary" id="save" style="margin-top:14px">Salva</button>
     </div></div>

@@ -74,7 +74,7 @@ function gestisciAggiornamenti(reg) {
 function avvisoAggiornamento(worker) {
   if (document.querySelector('.avviso-aggiornamento')) return;
   const avviso = el(`<div class="avviso-aggiornamento" role="status"
-      style="position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:9999;display:flex;gap:12px;align-items:center;background:#1c2024;color:#fff;padding:10px 12px 10px 16px;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.25);font-size:14px;max-width:calc(100vw - 32px)">
+      style="position:fixed;left:50%;transform:translateX(-50%);z-index:9999;display:flex;gap:12px;align-items:center;background:#1c2024;color:#fff;padding:10px 12px 10px 16px;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.25);font-size:14px;max-width:calc(100vw - 32px)">
     <span>È disponibile una versione nuova del portale.</span>
     <button class="btn primary" type="button">Aggiorna</button>
   </div>`);
@@ -141,6 +141,29 @@ function renderNonAbilitato() {
   });
 }
 
+// Accesso riuscito ma profilo o autorizzazioni NON LETTI (rete assente, JWT
+// rifiutato, servizio giù): non è un account in attesa, e dirgli «non
+// ancora abilitato» manderebbe un utente attivo a cercare un amministratore.
+function renderVerificaFallita() {
+  clear(app);
+  app.appendChild(el(`<div class="login-wrap"><div class="login">
+    <div class="brand"><div class="logo">✚</div><div><b>Amministrazione</b><span>Croce Rossa Italiana — Comitato di Genova</span></div></div>
+    <div class="banner danger" style="margin:18px 0"><div class="bi">⚠️</div><div>
+      <b>Impossibile verificare l'account</b>
+      <div class="small">L'accesso è riuscito, ma non è stato possibile leggere il profilo e i permessi
+      di ${esc(currentUser.email)}. Controlla la connessione e riprova; se il problema continua, esci e accedi di nuovo.</div>
+      ${currentUser.erroreProfilo ? `<div class="small" style="margin-top:6px">Dettaglio: ${esc(currentUser.erroreProfilo)}</div>` : ''}
+    </div></div>
+    <button class="btn primary" id="riprova" style="width:100%;justify-content:center;margin-bottom:8px">Riprova</button>
+    <button class="btn" id="esci" style="width:100%;justify-content:center">Esci</button>
+  </div></div>`));
+  app.querySelector('#riprova').addEventListener('click', () => location.reload());
+  app.querySelector('#esci').addEventListener('click', async () => {
+    try { await auth.signOut(); } catch { /* si ricarica comunque */ }
+    location.hash = ''; location.reload();
+  });
+}
+
 // Sessione finita senza «Esci» (token non rinnovabile, uscita da un'altra
 // scheda). Il login si apre in uno strato SOPRA la pagina, invece di
 // sostituirla: una scheda o una fattura a metà restano lì sotto, e dopo
@@ -154,7 +177,9 @@ function sessioneScaduta() {
   renderLogin(strato, async () => {
     const utente = await auth.current();
     if (!utente || utente.id !== prima) { location.hash = '#/home'; location.reload(); return; }
-    currentUser = utente;
+    // Stesso utente ma profilo non riletto (rete instabile): si tengono i
+    // permessi di prima invece di azzerarli, così il lavoro sotto resta.
+    if (!utente.erroreProfilo) currentUser = utente;
     strato.remove();
   }, { avviso: 'La sessione è scaduta o è stata chiusa: accedi di nuovo per continuare. Quello che stavi facendo è ancora qui sotto.' });
 }
@@ -164,6 +189,7 @@ async function startApp() {
   // Utenti creati da un super admin con password provvisoria (vedi
   // Impostazioni → Utenti e autorizzazioni): prima di mostrare qualunque
   // pagina devono impostarne una propria.
+  if (currentUser.erroreProfilo) return renderVerificaFallita();
   if (currentUser.deveCambiarePassword) {
     renderResetPassword(app, async () => { currentUser = await auth.current(); await startApp(); }, { obbligatorio: true });
     return;

@@ -46,11 +46,14 @@ function downloadBlob(blob, filename) {
 
 // Apre una finestra con una tabella pulita e lancia la stampa: dal dialogo di
 // stampa del browser si può scegliere "Salva come PDF" senza dipendenze extra.
-export function exportPDF(righe, titolo = 'Scadenziario fatture') {
-  const w = window.open('', '_blank');
+// `finestra`: la finestra già aperta dal clic. Va aperta subito, nel gestore
+// del clic: aperta qui, dopo aver scaricato archivio e modulo, il browser non
+// la considera più un gesto dell'utente e la blocca come popup.
+export function exportPDF(righe, titolo = 'Scadenziario fatture', finestra = null) {
+  const w = finestra || window.open('', '_blank');
   if (!w) { alert('Consenti i popup per generare il PDF.'); return; }
   const rowsHtml = righe.map(r => `<tr>
-    <td>${esc(r.fornitore)}</td>
+    <td>${r.tipo_documento === 'f24' ? '<b>F24</b> · ' : ''}${esc(r.fornitore)}</td>
     <td>${esc(r.numero_fattura || '')}</td>
     <td>${fmtDate(r.data_fattura)}</td>
     <td class="num">${fmtEuro(r.importo)}</td>
@@ -58,8 +61,17 @@ export function exportPDF(righe, titolo = 'Scadenziario fatture') {
     <td>${esc(statoLabel(r.stato))}</td>
     <td class="num">${fmtEuro(r._residuo)}</td>
   </tr>`).join('');
-  const totale = righe.reduce((s, r) => s + Number(r.importo || 0), 0);
-  const residuo = righe.reduce((s, r) => s + Number(r._residuo || 0), 0);
+  // Le rate F24 sono imposte, non fatture: come nel Report restano in elenco
+  // ma fuori dal totale, con una riga di totale loro.
+  const fatture = righe.filter(r => r.tipo_documento !== 'f24');
+  const f24 = righe.filter(r => r.tipo_documento === 'f24');
+  const somma = (l, k) => l.reduce((s, r) => s + Number(r[k] || 0), 0);
+  const totale = somma(fatture, 'importo');
+  const residuo = somma(fatture, '_residuo');
+  const rigaF24 = f24.length
+    ? `<tr class="f24"><td colspan="3">Rate F24 (imposte, escluse dal totale): ${f24.length}</td><td class="num">${fmtEuro(somma(f24, 'importo'))}</td><td colspan="2"></td><td class="num">${fmtEuro(somma(f24, '_residuo'))}</td></tr>`
+    : '';
+  w.document.open(); // azzera il «Preparazione…» scritto dal clic
   w.document.write(`<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><title>${esc(titolo)}</title>
   <style>
     body{font-family:Arial,Helvetica,sans-serif;padding:24px;color:#1c2024}
@@ -70,13 +82,14 @@ export function exportPDF(righe, titolo = 'Scadenziario fatture') {
     th{background:#f4f6f8;text-transform:uppercase;font-size:10px;letter-spacing:.02em}
     td.num,th.num{text-align:right}
     tfoot td{font-weight:700;border-top:2px solid #1c2024}
+    tfoot tr.f24 td{font-weight:400;color:#5a6570;border-top:1px solid #e4e8ec}
   </style></head><body>
   <h1>${esc(titolo)}</h1>
   <div class="sub">Croce Rossa Italiana — Comitato di Genova · generato il ${new Date().toLocaleString('it-IT')}</div>
   <table>
     <thead><tr><th>Fornitore</th><th>N. Fattura</th><th>Data</th><th class="num">Importo</th><th>Scadenza</th><th>Stato</th><th class="num">Residuo</th></tr></thead>
     <tbody>${rowsHtml}</tbody>
-    <tfoot><tr><td colspan="3">Totale (${righe.length} fatture)</td><td class="num">${fmtEuro(totale)}</td><td colspan="2"></td><td class="num">${fmtEuro(residuo)}</td></tr></tfoot>
+    <tfoot><tr><td colspan="3">Totale (${fatture.length} ${fatture.length === 1 ? 'fattura' : 'fatture'})</td><td class="num">${fmtEuro(totale)}</td><td colspan="2"></td><td class="num">${fmtEuro(residuo)}</td></tr>${rigaF24}</tfoot>
   </table>
   </body></html>`);
   w.document.close();
@@ -113,8 +126,8 @@ export function exportXLSXAttive(righe, filename = 'fatture-attive.xlsx') {
   downloadBlob(buildXlsxBlob(COLS_ATTIVE, righe), filename);
 }
 
-export function exportPDFAttive(righe, titolo = 'Fatture attive') {
-  const w = window.open('', '_blank');
+export function exportPDFAttive(righe, titolo = 'Fatture attive', finestra = null) {
+  const w = finestra || window.open('', '_blank');
   if (!w) { alert('Consenti i popup per generare il PDF.'); return; }
   const rowsHtml = righe.map(r => `<tr>
     <td>${esc(r.cliente)}</td>
@@ -127,6 +140,7 @@ export function exportPDFAttive(righe, titolo = 'Fatture attive') {
   </tr>`).join('');
   const totale = righe.reduce((s, r) => s + Number(r.importo || 0), 0);
   const residuo = righe.reduce((s, r) => s + Number(r._residuo || 0), 0);
+  w.document.open(); // azzera il «Preparazione…» scritto dal clic
   w.document.write(`<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><title>${esc(titolo)}</title>
   <style>
     body{font-family:Arial,Helvetica,sans-serif;padding:24px;color:#1c2024}

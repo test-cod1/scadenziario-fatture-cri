@@ -166,7 +166,7 @@ export async function renderClientiAttive(view, ctx) {
     const dove = f.querySelector('[data-varianti]');
     for (const m of g.membri) {
       const riga = el(`<div class="cli-variante">
-        ${admin ? `<button class="btn ghost sm" data-scegli title="Usa questa grafia per tutto il gruppo">↑</button>` : ''}
+        ${admin ? `<button class="btn ghost sm" data-scegli title="Usa questa grafia per tutto il gruppo">↑</button>` : '<span aria-hidden="true"></span>'}
         <span class="cli-nome">${esc(m.nome)}</span>
         <span class="cli-n">${m.n} ${m.n === 1 ? 'fattura' : 'fatture'}</span>
         <span class="cli-imp">${fmtEuro(m.importo)}</span>

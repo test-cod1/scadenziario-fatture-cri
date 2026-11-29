@@ -64,8 +64,8 @@ export const SEZIONI = [
     label: 'Scadenziario',
     descrizione: 'Fatture fornitori e clienti, scadenze e proposte di pagamento.',
     emoji: '🧾',
-    colore: '#e30613',
-    ombra: 'rgba(227,6,19,.25)',
+    colore: '#EE0000',
+    ombra: 'rgba(238,0,0,.25)',
     tipo: 'interna',
     // Rotta di ingresso: lo scadenziario ha due sotto-sezioni (passive/attive)
     // e parte dalle passive, come faceva quando era l'intera applicazione.

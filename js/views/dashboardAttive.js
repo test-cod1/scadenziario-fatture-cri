@@ -27,7 +27,7 @@ const ORDINE_STATO = { da_incassare: 0, incassata_parziale: 1, incassata: 2, sto
 const COLONNE = {
   cliente:   { get: f => f.cliente, tipo: 'testo' },
   numero:    { get: f => f.numero_fattura, tipo: 'testo' },
-  data:      { get: f => f.data_fattura, tipo: 'data' },
+  data:      { get: f => f.data_fattura, tipo: 'data', spareggio: 'numero' },
   importo:   { get: f => f.importo, tipo: 'numero' },
   stato:     { get: f => ORDINE_STATO[f.stato], tipo: 'numero' },
   residuo:   { get: f => f._residuo, tipo: 'numero' },
@@ -81,7 +81,7 @@ export async function renderDashboardAttive(view, ctx) {
   // All'apertura la tabella parte dalle fatture più recenti (data decrescente);
   // un clic sulle intestazioni cambia ordine. «Azzera filtri» non lo tocca
   // (vedi dashboard.js).
-  const state = { q: '', soggetto: null, stato: '', da: '', aData: '', importoMin: '', importoMax: '', soloAperte: false, soloIncassateMese: false, sort: { campo: 'data', dir: 'desc' } };
+  const state = { q: '', soggetto: null, stato: '', da: '', aData: '', importoMin: '', importoMax: '', soloAperte: false, soloIncassateMese: false, soloIncassateAnno: false, sort: { campo: 'data', dir: 'desc' } };
   const onSort = (campo) => { state.sort = prossimoOrdinamento(state.sort, campo); refreshTable(); };
   // Arrivo da un click su un cliente nel Report: preimposta la ricerca e
   // consuma subito la chiave, altrimenti resterebbe applicata a ogni rientro
@@ -158,7 +158,7 @@ export async function renderDashboardAttive(view, ctx) {
     if (e.dataTransfer.files.length) apriUploadAttive(ctx, ricarica, e.dataTransfer.files);
   });
 
-  renderStats(wrap.querySelector('#stats'), tutte, filtraSoloAperte, filtraIncassatoMese, incassatoMese, incassatoAnno);
+  renderStats(wrap.querySelector('#stats'), tutte, filtraSoloAperte, filtraIncassatoMese, incassatoMese, incassatoAnno, filtraIncassatoAnno);
   renderAlertAttive(wrap.querySelector('#alert-zone'), tutte, giorniAllerta);
   renderAggiornamento(wrap.querySelector('#aggiornato'), aggiornato);
   if (state.q) wrap.querySelector('#q').value = state.q;
@@ -198,7 +198,7 @@ export async function renderDashboardAttive(view, ctx) {
   // l'archivio è fatto solo di fatture chiuse, lì non troverebbe niente.
   function filtriAttivi() {
     return !!(state.q || state.soggetto || state.stato || state.da || state.aData || state.importoMin || state.importoMax
-      || state.soloIncassateMese);
+      || state.soloIncassateMese || state.soloIncassateAnno);
   }
 
   // Righe da esportare: sempre tutte quelle che rispettano i filtri, archivio
@@ -214,6 +214,10 @@ export async function renderDashboardAttive(view, ctx) {
     if (state.soloIncassateMese) {
       const { inizioMese, fineMese } = confiniPeriodoCorrente();
       r = r.filter(f => (f.incassi || []).some(inc => inc.data_incasso >= inizioMese && inc.data_incasso <= fineMese));
+    }
+    if (state.soloIncassateAnno) {
+      const { inizioAnno, fineAnno } = confiniPeriodoCorrente();
+      r = r.filter(f => (f.incassi || []).some(inc => inc.data_incasso >= inizioAnno && inc.data_incasso <= fineAnno));
     }
     if (state.soggetto) r = r.filter(f => nelSoggetto(state.soggetto, f, 'cliente'));
     if (state.q) {
@@ -277,7 +281,7 @@ export async function renderDashboardAttive(view, ctx) {
   // Vedi il commento gemello in dashboard.js: clic sulla card "Da incassare
   // (totale)", filtra sulle fatture ancora aperte azzerando gli altri filtri.
   function filtraSoloAperte() {
-    Object.assign(state, { q: '', soggetto: null, stato: '', da: '', aData: '', importoMin: '', importoMax: '', soloAperte: true, soloIncassateMese: false });
+    Object.assign(state, { q: '', soggetto: null, stato: '', da: '', aData: '', importoMin: '', importoMax: '', soloAperte: true, soloIncassateMese: false, soloIncassateAnno: false });
     wrap.querySelectorAll('#q,#f-stato,#f-da,#f-a,#f-min,#f-max').forEach(i => i.value = '');
     refreshTable();
   }
@@ -286,8 +290,16 @@ export async function renderDashboardAttive(view, ctx) {
   // ricevuto almeno un incasso nel mese corrente (stesso intervallo usato per
   // calcolare il valore della card) — a differenza di filtraSoloAperte non è
   // un filtro sullo stato della fattura, ma sulla data dei suoi incassi.
+  // Come la card del mese, sull'anno: anche «Pagato quest'anno» delle passive
+  // filtra la tabella, e le due parti devono comportarsi allo stesso modo.
+  function filtraIncassatoAnno() {
+    Object.assign(state, { q: '', soggetto: null, stato: '', da: '', aData: '', importoMin: '', importoMax: '', soloAperte: false, soloIncassateMese: false, soloIncassateAnno: true });
+    wrap.querySelectorAll('#q,#f-stato,#f-da,#f-a,#f-min,#f-max').forEach(i => i.value = '');
+    refreshTable();
+  }
+
   function filtraIncassatoMese() {
-    Object.assign(state, { q: '', soggetto: null, stato: '', da: '', aData: '', importoMin: '', importoMax: '', soloAperte: false, soloIncassateMese: true });
+    Object.assign(state, { q: '', soggetto: null, stato: '', da: '', aData: '', importoMin: '', importoMax: '', soloAperte: false, soloIncassateMese: true, soloIncassateAnno: false });
     wrap.querySelectorAll('#q,#f-stato,#f-da,#f-a,#f-min,#f-max').forEach(i => i.value = '');
     refreshTable();
   }
@@ -312,7 +324,7 @@ export async function renderDashboardAttive(view, ctx) {
       // L'archivio va riletto se era già stato scaricato, non solo se il
       // pannello è aperto: ricerca ed export lo usano anche a pannello chiuso.
       if (archivioCaricato) { archivioCaricato = false; await caricaArchivio(); }
-      renderStats(wrap.querySelector('#stats'), tutte, filtraSoloAperte, filtraIncassatoMese, incassatoMese, incassatoAnno);
+      renderStats(wrap.querySelector('#stats'), tutte, filtraSoloAperte, filtraIncassatoMese, incassatoMese, incassatoAnno, filtraIncassatoAnno);
       renderAlertAttive(wrap.querySelector('#alert-zone'), tutte, giorniAllerta);
       renderAggiornamento(wrap.querySelector('#aggiornato'), aggiornato);
       refreshTable();
@@ -324,15 +336,15 @@ export async function renderDashboardAttive(view, ctx) {
   // Un tocco manuale a un qualsiasi altro filtro esce dalle viste impostate
   // da filtraSoloAperte/filtraIncassatoMese: vedi il commento gemello in
   // dashboard.js.
-  const onSearch = debounce(v => { state.q = v; state.soloAperte = false; state.soloIncassateMese = false; refreshTable(); }, 250);
+  const onSearch = debounce(v => { state.q = v; state.soloAperte = false; state.soloIncassateMese = false; state.soloIncassateAnno = false; refreshTable(); }, 250);
   wrap.querySelector('#q').addEventListener('input', e => onSearch(e.target.value));
-  wrap.querySelector('#f-stato').addEventListener('change', e => { state.stato = e.target.value; state.soloAperte = false; state.soloIncassateMese = false; refreshTable(); });
-  wrap.querySelector('#f-da').addEventListener('change', e => { state.da = e.target.value; state.soloAperte = false; state.soloIncassateMese = false; refreshTable(); });
-  wrap.querySelector('#f-a').addEventListener('change', e => { state.aData = e.target.value; state.soloAperte = false; state.soloIncassateMese = false; refreshTable(); });
-  wrap.querySelector('#f-min').addEventListener('input', debounce(e => { state.importoMin = e.target.value; state.soloAperte = false; state.soloIncassateMese = false; refreshTable(); }, 250));
-  wrap.querySelector('#f-max').addEventListener('input', debounce(e => { state.importoMax = e.target.value; state.soloAperte = false; state.soloIncassateMese = false; refreshTable(); }, 250));
+  wrap.querySelector('#f-stato').addEventListener('change', e => { state.stato = e.target.value; state.soloAperte = false; state.soloIncassateMese = false; state.soloIncassateAnno = false; refreshTable(); });
+  wrap.querySelector('#f-da').addEventListener('change', e => { state.da = e.target.value; state.soloAperte = false; state.soloIncassateMese = false; state.soloIncassateAnno = false; refreshTable(); });
+  wrap.querySelector('#f-a').addEventListener('change', e => { state.aData = e.target.value; state.soloAperte = false; state.soloIncassateMese = false; state.soloIncassateAnno = false; refreshTable(); });
+  wrap.querySelector('#f-min').addEventListener('input', debounce(e => { state.importoMin = e.target.value; state.soloAperte = false; state.soloIncassateMese = false; state.soloIncassateAnno = false; refreshTable(); }, 250));
+  wrap.querySelector('#f-max').addEventListener('input', debounce(e => { state.importoMax = e.target.value; state.soloAperte = false; state.soloIncassateMese = false; state.soloIncassateAnno = false; refreshTable(); }, 250));
   wrap.querySelector('#f-reset').addEventListener('click', () => {
-    Object.assign(state, { q: '', soggetto: null, stato: '', da: '', aData: '', importoMin: '', importoMax: '', soloAperte: false, soloIncassateMese: false });
+    Object.assign(state, { q: '', soggetto: null, stato: '', da: '', aData: '', importoMin: '', importoMax: '', soloAperte: false, soloIncassateMese: false, soloIncassateAnno: false });
     wrap.querySelectorAll('#q,#f-stato,#f-da,#f-a,#f-min,#f-max').forEach(i => i.value = '');
     refreshTable();
   });
@@ -347,11 +359,14 @@ export async function renderDashboardAttive(view, ctx) {
     btn.addEventListener('click', async () => {
       const old = btn.innerHTML;
       btn.disabled = true; btn.innerHTML = '<span class="spinner sm"></span> Preparazione…';
+      // La finestra del PDF si apre subito, dentro il clic (vedi dashboard.js).
+      const finestra = esporta.startsWith('exportPDF') ? window.open('', '_blank') : null;
+      if (finestra) finestra.document.write('<p style="font-family:Arial,sans-serif;padding:24px">Preparazione del PDF…</p>');
       try {
         const [righe, modulo] = await Promise.all([righeDaEsportare(), import('../lib/export.js')]);
-        modulo[esporta](righe);
+        modulo[esporta](righe, undefined, finestra);
       }
-      catch (e) { toast('Errore nell\'export: ' + e.message, 'err'); }
+      catch (e) { finestra?.close(); toast('Errore nell\'export: ' + e.message, 'err'); }
       finally { btn.disabled = false; btn.innerHTML = old; }
     });
   }
@@ -388,7 +403,7 @@ function renderAggiornamento(node, aggiornato) {
   node.innerHTML = 'Aggiornato a: ' + pezzi.join(' · ');
 }
 
-function renderStats(node, tutte, onClickTotale, onClickIncassatoMese, incassatoMese, incassatoAnno) {
+function renderStats(node, tutte, onClickTotale, onClickIncassatoMese, incassatoMese, incassatoAnno, onClickIncassatoAnno) {
   clear(node);
   const nonIncassate = tutte.filter(f => !STATI_CHIUSI.includes(f.stato));
   const totaleDovuto = nonIncassate.reduce((s, f) => s + f._residuo, 0);
@@ -398,7 +413,7 @@ function renderStats(node, tutte, onClickTotale, onClickIncassatoMese, incassato
   const cards = [
     { k: 'DA INCASSARE (TOTALE)', v: fmtEuro(totaleDovuto), s: `${nonIncassate.length} fatture`, cls: 'accent', onClick: onClickTotale, titolo: 'Filtra la tabella su queste fatture' },
     { k: 'INCASSATO QUESTO MESE', v: fmtEuro(incassatoMese), s: new Date().toLocaleDateString('it-IT', { month: 'long', year: 'numeric' }), cls: 'ok', onClick: onClickIncassatoMese, titolo: 'Filtra la tabella su queste fatture' },
-    { k: 'INCASSATO QUEST\'ANNO', v: fmtEuro(incassatoAnno), s: annoCorrente, cls: 'ok' },
+    { k: 'INCASSATO QUEST\'ANNO', v: fmtEuro(incassatoAnno), s: annoCorrente, cls: 'ok', onClick: onClickIncassatoAnno, titolo: 'Filtra la tabella su queste fatture' },
   ];
   for (const c of cards) {
     const cardEl = el(`<div class="stat ${c.cls}" ${c.titolo ? `title="${esc(c.titolo)}"` : ''}><div class="k">${esc(c.k)}</div><div class="v">${c.v}</div><div class="s">${esc(String(c.s))}</div></div>`);
@@ -447,7 +462,7 @@ function renderTable(node, righe, ctx, ricarica, sort, onSort) {
       <td class="nota-cella">${lettore
         ? (f.note ? `<span class="nota-testo" title="${esc(f.note)}">📝 ${esc(f.note)}</span>` : '')
         : `<span class="${f.note ? 'nota-testo' : 'chip'}" data-note title="${f.note ? esc(f.note) + '\n\n' : ''}Clicca per ${f.note ? 'modificare le' : 'aggiungere le'} note">${f.note ? '📝 ' + esc(f.note) : '+ nota'}</span>`}</td>
-      <td style="text-align:right"><button class="btn ghost sm" data-edit data-scrive>✏️</button></td>
+      <td style="text-align:right"><button class="btn ghost sm" data-edit${lettore ? ' title="Apri la fattura" aria-label="Apri la fattura">👁' : ' title="Modifica la fattura" aria-label="Modifica la fattura">✏️'}</button></td>
     </tr>`);
     rendiCliccabile(tr, (e) => { if (!e.target.closest('[data-edit]') && !e.target.closest('[data-stato]') && !e.target.closest('[data-sollecito]') && !e.target.closest('[data-note]')) apriEditorAttiva(f.id, ctx, ricarica); });
     tr.querySelector('[data-edit]').addEventListener('click', (e) => { e.stopPropagation(); apriEditorAttiva(f.id, ctx, ricarica); });

@@ -238,9 +238,17 @@ export const noteCreditoAttive = {
     if (error) throw error;
     const { count, error: errCount } = await sb.from('note_credito_attive_righe')
       .select('id', { count: 'exact', head: true }).eq('nota_credito_attiva_id', riga.nota_credito_attiva_id);
-    if (!errCount && count === 0) {
-      await sb.from('note_credito_attive').delete().eq('id', riga.nota_credito_attiva_id);
+    // La riga è già tolta: un errore qui non va fatto vedere come se lo
+    // storno non fosse stato rimosso. Ma una testata rimasta senza righe è
+    // invisibile in tutte le viste, quindi almeno lo si scrive in console e
+    // si riprova la pulizia alla prossima occasione (chi chiama riceve
+    // testataRimasta: true).
+    if (errCount) { console.error('Nota di credito: conteggio delle righe non riuscito', errCount); return { testataRimasta: true }; }
+    if (count === 0) {
+      const { error: errTestata } = await sb.from('note_credito_attive').delete().eq('id', riga.nota_credito_attiva_id);
+      if (errTestata) { console.error('Nota di credito: testata rimasta senza righe', riga.nota_credito_attiva_id, errTestata); return { testataRimasta: true }; }
     }
+    return { testataRimasta: false };
   },
 };
 
