@@ -11,8 +11,8 @@
 import { calcola, inLettere } from '../calc.js';
 import { fraseLinkFatturazione } from '../../lib/datiFatturazione.mjs';
 
-const euro = (n) => Number(n || 0).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
-const num = (n, d = 0) => Number(n || 0).toLocaleString('it-IT', { minimumFractionDigits: d, maximumFractionDigits: d });
+const euro = (n) => Number(n || 0).toLocaleString('it-IT', { style: 'currency', currency: 'EUR', useGrouping: 'always' });
+const num = (n, d = 0) => Number(n || 0).toLocaleString('it-IT', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: 'always' });
 // Una percentuale si scrive con i decimali che ha, fino a due: con uno solo
 // il 12,25% concordato diventava «12,3%» nel documento.
 const numPerc = (n) => Number(n || 0).toLocaleString('it-IT', { minimumFractionDigits: 0, maximumFractionDigits: 2 });

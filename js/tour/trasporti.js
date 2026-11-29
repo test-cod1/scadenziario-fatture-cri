@@ -105,7 +105,10 @@ export function passi(ctx) {
       hash: '#/trasporti/impostazioni',
       selettore: '#mezzi',
       titolo: 'Il parco mezzi',
-      testo: 'Qui vivono i mezzi con i loro consumi reali: è la base del calcolo del carburante, quindi tenerli aggiornati è ciò che rende affidabili tutti i preventivi.',
+      testo: 'Qui vivono i mezzi con i loro consumi reali: è la base del calcolo del carburante, quindi tenerli aggiornati è ciò che rende affidabili tutti i preventivi. Con «➕ Aggiungi mezzo» ne metti uno nuovo. Le modifiche di questa pagina valgono solo dopo «💾 Salva impostazioni», in alto.',
+      perLettore: {
+        testo: 'Qui vivono i mezzi con i loro consumi reali: sono la base del calcolo del carburante di tutti i preventivi. Con la sola visualizzazione i parametri di questa pagina si leggono, ma non si cambiano.',
+      },
     },
     {
       selettore: '#pastoCosto',
@@ -116,7 +119,12 @@ export function passi(ctx) {
       scrive: true,
       selettore: '#update-eu',
       titolo: 'Prezzi carburante europei',
-      testo: 'Per i viaggi all\'estero: un clic scarica il bollettino settimanale della Commissione Europea e aggiorna i prezzi di tutti i Paesi UE in un colpo solo. I valori restano comunque modificabili a mano nella tabella qui sotto.',
+      testo: 'Per i viaggi all\'estero: un clic su «🇪🇺 Aggiorna prezzi UE» scarica il bollettino settimanale della Commissione Europea e aggiorna i prezzi di tutti i Paesi UE in un colpo solo. I valori restano comunque modificabili a mano nella tabella qui sotto.',
+    },
+    {
+      selettore: '#qfuel',
+      titolo: 'I prezzi del carburante',
+      testo: 'La tabella dei prezzi medi di gasolio e benzina Paese per Paese, con la data dell\'ultimo aggiornamento: servono per i viaggi all\'estero. Scrivi un Paese per trovarlo subito.',
     },
     {
       selettore: '#f-ruolo',

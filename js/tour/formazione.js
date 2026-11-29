@@ -13,11 +13,15 @@
 //  corto: i passi marcati `scrive` raccontano comandi che per lui non ci
 //  sono (cambio di stato, duplica, l'editor di un preventivo nuovo) e si
 //  tolgono; `soloLettore` è il passo che li sostituisce, su Word e stampa.
+//  Dove la pagina è la stessa ma i pulsanti che scrivono mancano,
+//  `perLettore` sostituisce il testo.
 // ============================================================
 
 export function passi(ctx) {
   const lettore = ctx?.user?.ruolo === 'lettore';
-  return tutti().filter(p => lettore ? !p.scrive : !p.soloLettore);
+  return tutti()
+    .filter(p => lettore ? !p.scrive : !p.soloLettore)
+    .map(({ scrive, soloLettore, perLettore, ...p }) => (lettore ? { ...p, ...perLettore } : p));
 }
 
 function tutti() {
@@ -131,12 +135,18 @@ function tutti() {
       hash: '#/formazione/corsi',
       selettore: '.grid.stats',
       titolo: 'Il registro dei corsi',
-      testo: 'Quando un preventivo è confermato, «Pianifica i corsi» crea un corso da fissare per ogni sua riga. Qui li ritrovi tutti: quelli ancora senza date, quelli in programma, quelli già passati ma non registrati e quelli svolti. I riquadri sono filtri, come nell\'elenco dei preventivi. Con «Nuovo corso» ne registri uno anche senza preventivo.',
+      testo: 'Quando un preventivo è confermato, «Pianifica i corsi» crea un corso da fissare per ogni sua riga. Qui li ritrovi tutti: quelli ancora senza date, quelli in programma, quelli già passati ma non registrati e quelli svolti. I riquadri sono filtri, come nell\'elenco dei preventivi. Con «➕ Nuovo corso» ne registri uno anche senza preventivo.',
+      perLettore: {
+        testo: 'I corsi nascono dai preventivi confermati, uno per ogni riga. Qui li ritrovi tutti: quelli ancora senza date, quelli in programma, quelli già passati ma non registrati e quelli svolti. I riquadri sono filtri, come nell\'elenco dei preventivi.',
+      },
     },
     {
       selettore: '.toolbar',
       titolo: 'Ritrovare un corso',
-      testo: 'Si cerca anche per docente o per nome di un partecipante: «quando ha fatto il BLSD il signor Rossi?». Aprendo un corso fissi date e docenti, incolli l\'elenco dei partecipanti da una mail o da Excel, segni l\'esito e stampi il foglio presenze da far firmare in aula. Segnato «Svolto», il corso entra nelle statistiche e fa partire il conto del rinnovo.',
+      testo: 'Si cerca anche per docente o per nome di un partecipante: «quando ha fatto il BLSD il signor Rossi?», e si filtra per stato (da fissare, in programma, da registrare…) e per anno. Aprendo un corso fissi date e docenti, incolli l\'elenco dei partecipanti da una mail o da Excel, segni l\'esito e stampi il foglio presenze da far firmare in aula. Segnato «Svolto», il corso entra nelle statistiche e fa partire il conto del rinnovo.',
+      perLettore: {
+        testo: 'Si cerca anche per docente o per nome di un partecipante: «quando ha fatto il BLSD il signor Rossi?», e si filtra per stato (da fissare, in programma, da registrare…) e per anno. Aprendo un corso ne vedi date, docenti, partecipanti ed esito; il foglio presenze e l\'Excel dei partecipanti restano disponibili.',
+      },
     },
     {
       hash: '#/formazione/statistiche',
@@ -148,13 +158,19 @@ function tutti() {
       hash: '#/formazione/rubrica',
       selettore: '.toolbar',
       titolo: 'La rubrica dei committenti',
-      testo: 'Le aziende registrate, con partita IVA, indirizzo e referente. Si riempie da sé mentre prepari i preventivi, e qui si sistemano le schede: correggere un indirizzo non tocca i preventivi già fatti, che portano con sé la copia dei dati con cui sono stati scritti.',
+      testo: 'Le aziende registrate, con partita IVA, indirizzo e referente. Si riempie da sé mentre prepari i preventivi; con «➕ Nuovo committente» ne aggiungi una a mano, e con ✎ e 🗑️ sistemi o elimini una scheda. Correggere un indirizzo non tocca i preventivi già fatti, che portano con sé la copia dei dati con cui sono stati scritti.',
+      perLettore: {
+        testo: 'Le aziende registrate, con partita IVA, indirizzo e referente. Le schede si consultano da qui; i preventivi già fatti portano con sé la copia dei dati con cui sono stati scritti.',
+      },
     },
     {
       hash: '#/formazione/impostazioni',
       selettore: '#corsi',
       titolo: 'Il catalogo dei corsi',
-      testo: 'Qui vivono i corsi che si possono mettere in un preventivo: denominazione, durata, prezzo di listino a discente e l\'attestazione rilasciata — che cambia da corso a corso, perché l\'attestato triennale del primo soccorso non è l\'autorizzazione all\'uso del DAE. Il rinnovo dice ogni quanti anni il corso va rifatto, ed è da lì che l\'elenco sa chi ricontattare. La sigla serve solo a proporre l\'oggetto del preventivo.',
+      testo: 'Qui vivono i corsi che si possono mettere in un preventivo: denominazione, durata, prezzo di listino a discente e l\'attestazione rilasciata — che cambia da corso a corso, perché l\'attestato triennale del primo soccorso non è l\'autorizzazione all\'uso del DAE. Il rinnovo dice ogni quanti anni il corso va rifatto, ed è da lì che l\'elenco sa chi ricontattare. La sigla serve solo a proporre l\'oggetto del preventivo. Con «➕ Aggiungi corso» ne metti uno nuovo; le modifiche di questa pagina valgono dopo «💾 Salva impostazioni», in alto.',
+      perLettore: {
+        testo: 'Qui vivono i corsi che si possono mettere in un preventivo: denominazione, durata, prezzo di listino a discente, attestazione rilasciata e ogni quanti anni il corso va rifatto, che è da dove l\'elenco sa chi ricontattare. Con la sola visualizzazione le impostazioni si leggono, ma non si cambiano.',
+      },
     },
     {
       selettore: '#f-trasferta',

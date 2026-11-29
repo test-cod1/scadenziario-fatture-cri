@@ -1,5 +1,5 @@
 import { proposte, fatture } from '../data/store.js';
-import { el, clear, esc, openModal, confirmDialog, toast, fmtEuro, fmtDate, todayISO, parseEuro } from '../lib/ui.js';
+import { el, clear, esc, openModal, confirmDialog, toast, fmtEuro, fmtDate, fmtDateTime, todayISO, parseEuro } from '../lib/ui.js';
 import { METODI } from '../lib/xmlFattura.js';
 import { confermaSeSuperaResiduo } from '../lib/documenti.js';
 import { CAMPO_DECIMALE, testoDecimale } from '../lib/importi.js';
@@ -156,7 +156,7 @@ function renderStorico(node, righe) {
       <td class="money money-col">${fmtEuro(r.importo)}</td>
       <td><span class="chip ${ESITO_CHIP[r.stato] || ''}">${ESITO_LABEL[r.stato] || r.stato}</span></td>
       <td>${esc(r.decisa_da_nome || '—')}</td>
-      <td>${r.decisa_il ? fmtDate(r.decisa_il.slice(0, 10)) : '—'}</td>
+      <td>${r.decisa_il ? fmtDateTime(r.decisa_il) : '—'}</td>
       <td>${esc(r.motivo_rifiuto || '—')}</td>
     </tr>`));
   }

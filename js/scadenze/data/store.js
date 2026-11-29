@@ -4,7 +4,26 @@
 //  scadenze.sql): qui non si ripete nessun controllo. L'autore lo scrive
 //  il database, non questo file.
 // ============================================================
-import { successiva } from '../calc.js';
+import { successiva, giornoBaseDi } from '../calc.js';
+
+// Giorno di partenza di una ricorrenza, letto risalendo la catena delle
+// scadenze precedenti. Serve solo se la data è l'ultimo giorno di un mese
+// corto (28, 29, 30): altrimenti il giorno non è mai stato accorciato.
+async function giornoBaseCatena(sb, s) {
+  const iso = s?.data_scadenza;
+  if (!iso || !s.precedente_id) return null;
+  const y = +iso.slice(0, 4), m = +iso.slice(5, 7), g = +iso.slice(8, 10);
+  if (g >= 31 || g !== new Date(y, m, 0).getDate()) return null;
+  const catena = [s];
+  let cur = s;
+  for (let passi = 0; passi < 60 && cur.precedente_id; passi++) {
+    const { data } = await sb.from('scadenze').select('id, data_scadenza, precedente_id').eq('id', cur.precedente_id).maybeSingle();
+    if (!data) break;
+    catena.push(data);
+    cur = data;
+  }
+  return giornoBaseDi(s, catena);
+}
 
 const nowISO = () => new Date().toISOString();
 async function sbClient() { const { getSupabase } = await import('../../lib/supabase.js'); return getSupabase(); }
@@ -86,7 +105,11 @@ export const scadenze = {
     if (error) throw error;
     let nuova = null;
     if (fatta) {
-      const prossima = successiva(aggiornata);
+      // Una mensile partita dal 31 e passata da febbraio vale il 28: la
+      // successiva deve tornare al 31, non restare al 28 per sempre. Il giorno
+      // di partenza è quello della prima scadenza della catena, che si legge
+      // risalendo precedente_id (solo quando la data è un fine mese accorciato).
+      const prossima = successiva(aggiornata, await giornoBaseCatena(sb, aggiornata));
       if (prossima) {
         // Una successiva già nata (fatta → annullata → rifatta) non si duplica.
         const { data: gia } = await sb.from('scadenze').select('*').eq('precedente_id', s.id).limit(1);

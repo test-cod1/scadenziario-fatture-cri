@@ -247,7 +247,16 @@ export async function renderRegistrazione(view, id, ctx) {
     };
   }
 
+  // Guardia contro il doppio invio (29/11/2026): un doppio clic su «Salva»
+  // (o «Salva e nuova») durante la scrittura registrava la stessa riga due
+  // volte. Come in formazione: flag + pulsanti spenti finché il server non
+  // risponde, riaccesi se il salvataggio non riesce.
+  let salvataggioInCorso = false;
+  const pulsantiSalva = () => editor.querySelectorAll('[data-salva], [data-salva-nuovo]');
+  const bloccaSalva = (si) => pulsantiSalva().forEach(b => { b.disabled = si; });
+
   async function salva({ poiNuova } = {}) {
+    if (salvataggioInCorso) return;
     const da = raccogli();
     if (!da.dipendente_id) { toast('Scegli il dipendente', 'err'); campi.dipendente.focus(); return; }
     if (!da.data) { toast('Indica il giorno', 'err'); campi.data.focus(); return; }
@@ -255,8 +264,16 @@ export async function renderRegistrazione(view, id, ctx) {
     if (da.ore > 24) { toast('Le ore di una singola riga non possono superare 24', 'err'); campi.ore.focus(); return; }
 
     let salvata;
+    salvataggioInCorso = true;
+    bloccaSalva(true);
     try { salvata = await straordinari.save(da); }
     catch (e) { toast('Salvataggio non riuscito: ' + e.message, 'err'); return; }
+    finally {
+      // Riaccesi sempre a scrittura finita: dopo un errore per riprovare, dopo
+      // «Salva e nuova» perché si resta sulla pagina con un modulo nuovo.
+      salvataggioInCorso = false;
+      bloccaSalva(false);
+    }
 
     sporco = false;
     toast(nuovo ? 'Straordinario registrato' : 'Modifiche salvate', 'ok');

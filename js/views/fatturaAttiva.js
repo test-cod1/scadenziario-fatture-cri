@@ -38,6 +38,9 @@ export async function apriEditorAttiva(id, ctx, onSaved) {
     return;
   }
   let viaAI = false;
+  // P.IVA letta dal file: va salvata come fa il caricamento multiplo (vedi
+  // la stessa variabile nell'editor delle passive).
+  let pivaLetta = null;
   let datiModificati = false;
   let previewUrl = null;
 
@@ -121,6 +124,7 @@ export async function apriEditorAttiva(id, ctx, onSaved) {
       if (estratti.metodo_pagamento) body.querySelector('#f-metodo').value = metodoAmmesso(estratti.metodo_pagamento);
       if (estratti.note) body.querySelector('#f-note').value = estratti.note;
       viaAI = !!estratti._viaAI;
+      pivaLetta = estratti.partita_iva || null;
       hint.textContent = '✅ Campi compilati automaticamente — confronta con l\'anteprima qui a fianco e correggi se necessario prima di salvare.';
     } catch (err) {
       hint.textContent = '';
@@ -204,6 +208,7 @@ export async function apriEditorAttiva(id, ctx, onSaved) {
       data_sollecito: body.querySelector('#f-sollecito').value || null,
       note: body.querySelector('#f-note').value.trim() || null,
     };
+    if (pivaLetta) payload.partita_iva = pivaLetta;
     if (!payload.cliente) { err.textContent = 'Il cliente è obbligatorio.'; return; }
     if (payload.importo === null || payload.importo <= 0) { err.textContent = 'Indica un importo valido.'; return; }
     if (!await confermaSeDuplicato(payload, id)) return;
@@ -451,6 +456,11 @@ export function apriNuovaNotaCreditoAttiva(ctx, onSaved, fatturaPreselezionata, 
   footer.querySelector('#nc-cancel').addEventListener('click', close);
 
   const selezionate = new Map();
+  // Residuo di ogni fattura, per avvisare se lo storno lo supera: senza
+  // avviso l'eccedenza spariva (il residuo si ferma a zero) e un errore di
+  // battitura (1.500 invece di 150) chiudeva la fattura come stornata.
+  const residui = new Map();
+  if (fatturaPreselezionata) residui.set(fatturaPreselezionata.id, fatturaPreselezionata._residuo);
 
   function aggiornaRiepilogo() {
     const tot = [...selezionate.values()].reduce((s, v) => s + v, 0);
@@ -494,6 +504,7 @@ export function apriNuovaNotaCreditoAttiva(ctx, onSaved, fatturaPreselezionata, 
   }
 
   fattureAttive.list().then(tutte => {
+    for (const f of tutte) residui.set(f.id, f._residuo);
     if (fatturaPreselezionata) {
       body.querySelector('#nc-pinned').appendChild(creaRigaFattura(fatturaPreselezionata, true));
       aggiornaRiepilogo();
@@ -539,6 +550,10 @@ export function apriNuovaNotaCreditoAttiva(ctx, onSaved, fatturaPreselezionata, 
     if (!selezionate.size) { err.textContent = 'Seleziona almeno una fattura da stornare.'; return; }
     const righe = [...selezionate.entries()].map(([fattura_attiva_id, importo]) => ({ fattura_attiva_id, importo }));
     if (righe.some(r => !r.importo || r.importo <= 0)) { err.textContent = 'Ogni fattura selezionata deve avere un importo valido.'; return; }
+    const oltre = righe.filter(r => residui.has(r.fattura_attiva_id) && r.importo - (residui.get(r.fattura_attiva_id) || 0) > 0.005);
+    if (oltre.length && !await confirmDialog(
+      `Lo storno supera quanto resta da incassare su ${oltre.length === 1 ? '1 fattura' : oltre.length + ' fatture'} (${oltre.map(r => `${fmtEuro(r.importo)} su un residuo di ${fmtEuro(residui.get(r.fattura_attiva_id))}`).join('; ')}). L'eccedenza non comparirà da nessuna parte. Registrare lo stesso?`,
+      { okLabel: 'Registra lo stesso' })) return;
     const btn = footer.querySelector('#nc-save'); const old = btn.innerHTML;
     btn.disabled = true; btn.innerHTML = '<span class="spinner sm"></span> Registrazione…';
     try {

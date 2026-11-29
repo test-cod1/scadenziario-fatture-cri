@@ -1,7 +1,7 @@
 import { fattureAttive, incassi } from '../data/storeAttive.js';
 import { el, clear, esc, fmtDate, fmtEuro, giorniDa, debounce, rendiCliccabile, toast, todayISO, fineMeseISO, parseEuro } from '../lib/ui.js';
 import { impostazioni } from '../data/store.js';
-import { FILTRO_CLIENTE_KEY } from '../lib/filtriReport.js';
+import { FILTRO_CLIENTE_KEY, leggiFiltroSoggetto, nelSoggetto } from '../lib/filtriReport.js';
 import { CAMPO_DECIMALE } from '../lib/importi.js';
 import { ordinaRighe, prossimoOrdinamento, thOrdinabile, collegaOrdinamento } from '../lib/ordinaTabella.js';
 
@@ -81,13 +81,19 @@ export async function renderDashboardAttive(view, ctx) {
   // All'apertura la tabella parte dalle fatture più recenti (data decrescente);
   // un clic sulle intestazioni cambia ordine. «Azzera filtri» non lo tocca
   // (vedi dashboard.js).
-  const state = { q: '', stato: '', da: '', aData: '', importoMin: '', importoMax: '', soloAperte: false, soloIncassateMese: false, sort: { campo: 'data', dir: 'desc' } };
+  const state = { q: '', soggetto: null, stato: '', da: '', aData: '', importoMin: '', importoMax: '', soloAperte: false, soloIncassateMese: false, sort: { campo: 'data', dir: 'desc' } };
   const onSort = (campo) => { state.sort = prossimoOrdinamento(state.sort, campo); refreshTable(); };
   // Arrivo da un click su un cliente nel Report: preimposta la ricerca e
   // consuma subito la chiave, altrimenti resterebbe applicata a ogni rientro
   // nella dashboard finché non viene aperto di nuovo il Report.
   const filtroCliente = sessionStorage.getItem(FILTRO_CLIENTE_KEY);
-  if (filtroCliente !== null) { state.q = filtroCliente; sessionStorage.removeItem(FILTRO_CLIENTE_KEY); }
+  if (filtroCliente !== null) {
+    // Dal Report arriva il cliente come soggetto (P.IVA e tutte le sue grafie),
+    // come nelle passive; un nome senza P.IVA resta una ricerca di testo.
+    const filtro = leggiFiltroSoggetto(filtroCliente);
+    if (filtro.partita_iva) state.soggetto = filtro; else state.q = filtro.testo;
+    sessionStorage.removeItem(FILTRO_CLIENTE_KEY);
+  }
 
   const wrap = el(`<div>
     <div class="page-head">
@@ -117,6 +123,7 @@ export async function renderDashboardAttive(view, ctx) {
       <input ${CAMPO_DECIMALE} id="f-max" placeholder="Importo max €" style="width:120px">
       <button class="btn ghost sm" id="f-reset">Azzera filtri</button>
     </div>
+    <div class="muted" id="filtro-soggetto" style="font-size:13px;margin:-8px 0 10px" hidden></div>
     <div class="muted" id="nota-filtri" style="font-size:13px;margin:-8px 0 10px"></div>
     <div class="card"><div class="card-b tbl-wrap" id="tbl-zone"></div></div>
     <details class="card" id="archivio" style="margin-top:22px">
@@ -190,7 +197,7 @@ export async function renderDashboardAttive(view, ctx) {
   // mostrava meno fatture di quante ne dicesse il totale. `soloAperte` no:
   // l'archivio è fatto solo di fatture chiuse, lì non troverebbe niente.
   function filtriAttivi() {
-    return !!(state.q || state.stato || state.da || state.aData || state.importoMin || state.importoMax
+    return !!(state.q || state.soggetto || state.stato || state.da || state.aData || state.importoMin || state.importoMax
       || state.soloIncassateMese);
   }
 
@@ -208,6 +215,7 @@ export async function renderDashboardAttive(view, ctx) {
       const { inizioMese, fineMese } = confiniPeriodoCorrente();
       r = r.filter(f => (f.incassi || []).some(inc => inc.data_incasso >= inizioMese && inc.data_incasso <= fineMese));
     }
+    if (state.soggetto) r = r.filter(f => nelSoggetto(state.soggetto, f, 'cliente'));
     if (state.q) {
       const q = state.q.toLowerCase();
       r = r.filter(f => (f.cliente || '').toLowerCase().includes(q) || (f.numero_fattura || '').toLowerCase().includes(q) || (f.note || '').toLowerCase().includes(q));
@@ -227,7 +235,18 @@ export async function renderDashboardAttive(view, ctx) {
     return r;
   }
 
+  // Fascia del filtro per cliente arrivato dal Report, con il modo di toglierlo.
+  function mostraFiltroSoggetto() {
+    const zona = wrap.querySelector('#filtro-soggetto');
+    clear(zona);
+    zona.hidden = !state.soggetto;
+    if (!state.soggetto) return;
+    zona.appendChild(el(`<span>Solo le fatture di <b>${esc(state.soggetto.nome || 'questo cliente')}</b> (P.IVA ${esc(state.soggetto.partita_iva)}), con tutte le grafie del nome. <button type="button" class="btn ghost sm">Togli</button></span>`));
+    zona.querySelector('button').addEventListener('click', () => { state.soggetto = null; refreshTable(); });
+  }
+
   function refreshTable() {
+    mostraFiltroSoggetto();
     renderTable(wrap.querySelector("#tbl-zone"), applyFilters(), ctx, ricarica, state.sort, onSort);
     mostraNotaSenzaData();
     if (filtriAttivi() && !archivioCaricato) caricaArchivio();
@@ -258,7 +277,7 @@ export async function renderDashboardAttive(view, ctx) {
   // Vedi il commento gemello in dashboard.js: clic sulla card "Da incassare
   // (totale)", filtra sulle fatture ancora aperte azzerando gli altri filtri.
   function filtraSoloAperte() {
-    Object.assign(state, { q: '', stato: '', da: '', aData: '', importoMin: '', importoMax: '', soloAperte: true, soloIncassateMese: false });
+    Object.assign(state, { q: '', soggetto: null, stato: '', da: '', aData: '', importoMin: '', importoMax: '', soloAperte: true, soloIncassateMese: false });
     wrap.querySelectorAll('#q,#f-stato,#f-da,#f-a,#f-min,#f-max').forEach(i => i.value = '');
     refreshTable();
   }
@@ -268,7 +287,7 @@ export async function renderDashboardAttive(view, ctx) {
   // calcolare il valore della card) — a differenza di filtraSoloAperte non è
   // un filtro sullo stato della fattura, ma sulla data dei suoi incassi.
   function filtraIncassatoMese() {
-    Object.assign(state, { q: '', stato: '', da: '', aData: '', importoMin: '', importoMax: '', soloAperte: false, soloIncassateMese: true });
+    Object.assign(state, { q: '', soggetto: null, stato: '', da: '', aData: '', importoMin: '', importoMax: '', soloAperte: false, soloIncassateMese: true });
     wrap.querySelectorAll('#q,#f-stato,#f-da,#f-a,#f-min,#f-max').forEach(i => i.value = '');
     refreshTable();
   }
@@ -313,7 +332,7 @@ export async function renderDashboardAttive(view, ctx) {
   wrap.querySelector('#f-min').addEventListener('input', debounce(e => { state.importoMin = e.target.value; state.soloAperte = false; state.soloIncassateMese = false; refreshTable(); }, 250));
   wrap.querySelector('#f-max').addEventListener('input', debounce(e => { state.importoMax = e.target.value; state.soloAperte = false; state.soloIncassateMese = false; refreshTable(); }, 250));
   wrap.querySelector('#f-reset').addEventListener('click', () => {
-    Object.assign(state, { q: '', stato: '', da: '', aData: '', importoMin: '', importoMax: '', soloAperte: false, soloIncassateMese: false });
+    Object.assign(state, { q: '', soggetto: null, stato: '', da: '', aData: '', importoMin: '', importoMax: '', soloAperte: false, soloIncassateMese: false });
     wrap.querySelectorAll('#q,#f-stato,#f-da,#f-a,#f-min,#f-max').forEach(i => i.value = '');
     refreshTable();
   });

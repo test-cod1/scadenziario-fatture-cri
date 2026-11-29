@@ -150,7 +150,7 @@ export async function renderPreventivo(view, id, ctx) {
       <div class="field"><label>N. camere</label><input type="number" min="0" id="camere" value="${esc(prev.input.camere ?? '')}"></div>
       <div class="field"><label>€ a camera / notte</label><input ${CAMPO_DECIMALE} id="prezzoCameraNotte" value="${testoDecimale(prev.input.prezzoCameraNotte)}"></div>
     </div>
-    <div class="field"><label>€ a persona / notte (opzionale, alternativo alle camere)</label><input ${CAMPO_DECIMALE} id="prezzoPersonaNotte" value="${testoDecimale(prev.input.prezzoPersonaNotte)}"></div>`);
+    <div class="field"><label>€ a persona / notte (opzionale, alternativo alle camere: vale solo senza una tariffa a camera)</label><input ${CAMPO_DECIMALE} id="prezzoPersonaNotte" value="${testoDecimale(prev.input.prezzoPersonaNotte)}"></div>`);
   main.appendChild(cPern);
 
   // ================= SEZIONE 5: SANITARI (MEDICO / INFERMIERE) =================
@@ -430,13 +430,25 @@ export async function renderPreventivo(view, id, ctx) {
       if (prev.input.estero && pedaggioAuto) refillPedaggio();
       recalc();
     });
+    // Il preset la cui tariffa coincide con quella in uso resta evidenziato
+    // (.active), anche se la tariffa è stata scritta a mano.
+    const segnaPreset = () => {
+      const t = Number(prev.input.tariffaKm);
+      controls.querySelectorAll('#tariffa-preset [data-t]').forEach(b =>
+        b.classList.toggle('active', Math.abs(Number(b.dataset.t) - t) < 1e-9));
+    };
+    segnaPreset();
     controls.querySelector('#tariffaKm').addEventListener('input', e => {
-      prev.input.tariffaKm = prezzoUnitario(e.target.value); recalc();
+      prev.input.tariffaKm = prezzoUnitario(e.target.value); segnaPreset(); recalc();
     });
     controls.querySelector('#tariffa-preset').addEventListener('click', e => {
       const b = e.target.closest('[data-t]'); if (!b) return;
       prev.input.tariffaKm = Number(b.dataset.t);
       controls.querySelector('#tariffaKm').value = testoDecimale(b.dataset.t);
+      // Un clic su un pulsante non genera input/change: la modifica va
+      // segnata a mano, o l'uscita dalla pagina non chiederebbe conferma.
+      modificato();
+      segnaPreset();
       recalc();
     });
     // Interruttori sezioni facoltative: off di default, la maggior parte dei
@@ -465,7 +477,7 @@ export async function renderPreventivo(view, id, ctx) {
       autoCalcolaKm();
     });
     input.addEventListener('input', () => { prev.partenza.label = input.value; prev.partenza.lon = prev.partenza.lat = null; });
-    row.querySelector('.rm').addEventListener('click', () => { prev.partenza = defaultPartenza(); renderItinerario(); autoCalcolaKm(); });
+    row.querySelector('.rm').addEventListener('click', () => { prev.partenza = defaultPartenza(); modificato(); renderItinerario(); autoCalcolaKm(); });
     return row;
   }
 
@@ -490,6 +502,7 @@ export async function renderPreventivo(view, id, ctx) {
     row.querySelector('.rm').addEventListener('click', () => {
       if (prev.tappe.length <= 1) { prev.tappe[0] = emptyTappa(); }
       else prev.tappe.splice(i, 1);
+      modificato();
       renderItinerario(); onTappeChanged();
     });
     return row;
@@ -566,7 +579,7 @@ export async function renderPreventivo(view, id, ctx) {
       const [d, imp2] = r.querySelectorAll('input');
       d.addEventListener('input', () => { m.desc = d.value; });
       imp2.addEventListener('input', () => { m.importo = num(imp2.value); recalc(); });
-      r.querySelector('.rm').addEventListener('click', () => { prev.input.materiale.splice(i, 1); renderMateriale(); recalc(); });
+      r.querySelector('.rm').addEventListener('click', () => { prev.input.materiale.splice(i, 1); modificato(); renderMateriale(); recalc(); });
       box.appendChild(r);
     });
   }

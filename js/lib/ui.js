@@ -27,7 +27,7 @@ export function fmtDateTime(iso) {
 }
 export function fmtEuro(nv, dash = '—') {
   if (nv === null || nv === undefined || nv === '' || (typeof nv === 'number' && !Number.isFinite(nv))) return dash;
-  return Number(nv).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
+  return Number(nv).toLocaleString('it-IT', { style: 'currency', currency: 'EUR', useGrouping: 'always' });
 }
 // Versione senza simbolo valuta e abbreviata oltre le migliaia (usata come
 // etichetta sempre visibile sopra le barre del grafico mensile del Report:
@@ -37,7 +37,7 @@ export function fmtEuro(nv, dash = '—') {
 export function fmtEuroCompatto(nv) {
   const n = Number(nv || 0);
   if (Math.abs(n) < 1000) return String(Math.round(n));
-  return (n / 1000).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + 'k';
+  return (n / 1000).toLocaleString('it-IT', { maximumFractionDigits: 1, useGrouping: 'always' }) + 'k';
 }
 // Data di OGGI secondo l'orologio locale, non UTC: `toISOString()` converte
 // prima in UTC, quindi in Italia (UTC+1/+2) fra mezzanotte e le 2 restituiva

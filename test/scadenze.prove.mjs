@@ -2,8 +2,8 @@
 //  Sezione Scadenze (js/scadenze/calc.js): le date delle ricorrenze, lo
 //  stato con il preavviso, l'ordine dell'elenco.
 // ============================================================
-import { gruppo, prova, uguale } from './aiuto.mjs';
-import { prossimaData, stato, etichetta, ordina, totali, successiva, giorniA } from '../js/scadenze/calc.js';
+import { gruppo, prova, uguale, vero } from './aiuto.mjs';
+import { prossimaData, stato, etichetta, ordina, totali, successiva, giorniA, giornoBaseDi } from '../js/scadenze/calc.js';
 
 gruppo('Scadenze');
 
@@ -14,6 +14,42 @@ prova('la scadenza successiva tiene il giorno, o l\'ultimo del mese se non c\'è
   uguale(prossimaData('2028-02-29', 'annuale'), '2029-02-28');
   uguale(prossimaData('2026-10-19', 'quinquennale'), '2031-10-19');
   uguale(prossimaData('2026-10-19', 'nessuna'), null);
+});
+
+prova('una mensile dal 31 torna al 31 dopo un mese corto (giorno base)', () => {
+  uguale(prossimaData('2026-02-28', 'mensile', 31), '2026-03-31');
+  uguale(prossimaData('2026-04-30', 'mensile', 31), '2026-05-31');
+  uguale(prossimaData('2026-03-31', 'mensile', 31), '2026-04-30', 'aprile ha 30 giorni');
+  uguale(prossimaData('2029-02-28', 'annuale', 29), '2030-02-28', 'non bisestile: resta il 28');
+  uguale(prossimaData('2031-02-28', 'annuale', 29), '2032-02-29', 'bisestile: torna il 29');
+  // una data spostata a mano a metà mese tiene il suo giorno
+  uguale(prossimaData('2026-02-15', 'mensile', 31), '2026-03-15');
+  // un giorno base più piccolo non sposta indietro
+  uguale(prossimaData('2026-03-31', 'mensile', 15), '2026-04-30');
+  // la catena proiettata non resta bloccata al 28
+  let d = '2026-01-31';
+  const viste = [];
+  for (let i = 0; i < 4; i++) { d = prossimaData(d, 'mensile', 31); viste.push(d); }
+  uguale(viste, ['2026-02-28', '2026-03-31', '2026-04-30', '2026-05-31']);
+});
+
+prova('il giorno base si ricava dalla prima scadenza della catena', () => {
+  const elenco = [
+    { id: 'a', data_scadenza: '2026-01-31', ricorrenza: 'mensile', fatta: true },
+    { id: 'b', data_scadenza: '2026-02-28', ricorrenza: 'mensile', fatta: true, precedente_id: 'a' },
+    { id: 'c', data_scadenza: '2026-03-28', ricorrenza: 'mensile', fatta: false, precedente_id: 'b' },
+  ];
+  uguale(giornoBaseDi(elenco[2], elenco), 31);
+  uguale(giornoBaseDi(elenco[1], elenco), 31);
+  // catena non disponibile: il giorno della scadenza stessa
+  uguale(giornoBaseDi(elenco[1], []), 28);
+  uguale(giornoBaseDi({ id: 'z', data_scadenza: '2026-02-28', precedente_id: 'manca' }, elenco), 28);
+  // un ciclo non blocca
+  const ciclo = [{ id: 'x', data_scadenza: '2026-02-28', precedente_id: 'y' }, { id: 'y', data_scadenza: '2026-01-31', precedente_id: 'x' }];
+  vero(Number.isInteger(giornoBaseDi(ciclo[0], ciclo)));
+  // la successiva vera usa il giorno base se glielo si passa
+  uguale(successiva(elenco[1], giornoBaseDi(elenco[1], elenco)).data_scadenza, '2026-03-31');
+  uguale(successiva(elenco[1]).data_scadenza, '2026-03-28', 'senza giorno base: comportamento di prima');
 });
 
 prova('lo stato tiene conto del preavviso', () => {

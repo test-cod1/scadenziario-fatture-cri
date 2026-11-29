@@ -17,7 +17,7 @@ import { avvisoTabella } from './corsi.js';
 // ============================================================
 
 const MESI = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
-const num = (n, d = 0) => Number(n || 0).toLocaleString('it-IT', { maximumFractionDigits: d });
+const num = (n, d = 0) => Number(n || 0).toLocaleString('it-IT', { maximumFractionDigits: d, useGrouping: 'always' });
 const perc = (x) => x === null || x === undefined ? '—' : `${Math.round(x * 100)}%`;
 
 export async function renderStatistiche(view, ctx) {

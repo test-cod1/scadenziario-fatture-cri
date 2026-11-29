@@ -94,7 +94,7 @@ export function passi(ctx) {
       hash: '#/direttore/idee',
       selettore: '#idea-testo',
       titolo: 'Le idee',
-      testo: 'Non tutto è già un impegno: un\'idea si scrive qui in una riga, così come viene, e si sistema dopo. Ognuna ha uno stato — nuova, in valutazione, approvata, realizzata, scartata — e quelle buone diventano un impegno con «→ Impegno», senza ricopiarle.',
+      testo: 'Non tutto è già un impegno: un\'idea si scrive qui in una riga, così come viene, e si sistema dopo. Ognuna ha uno stato — nuova, in valutazione, approvata, realizzata, scartata — che si cambia dalla tendina della riga, e quelle buone diventano un impegno con «→ Impegno», senza ricopiarle.',
       perLettore: {
         selettore: '.dir-lista',
         testo: 'Non tutto è già un impegno: qui stanno le idee annotate al volo, dal portale o da Telegram. Ognuna ha uno stato — nuova, in valutazione, approvata, realizzata, scartata — e quelle diventate impegno portano il collegamento «→ impegno».',
@@ -107,6 +107,11 @@ export function passi(ctx) {
       perLettore: {
         testo: 'Le idee si possono mandare anche dal bot Telegram del portale. Con la sola visualizzazione il bot non registra idee nuove; chi ha già il Telegram collegato può leggere le ultime con il comando /idee.',
       },
+    },
+    {
+      selettore: '.toolbar',
+      titolo: 'Quali idee vedere',
+      testo: 'La pagina si apre sulle idee «Da valutare», cioè nuove e in valutazione. Dalla tendina scegli uno stato preciso o «Tutte», e la ricerca guarda nel testo delle idee.',
     },
     {
       hash: '#/direttore/impegni',

@@ -8,6 +8,7 @@ export function passi(ctx) {
   // In sola visualizzazione la scheda nuova mostra solo un avviso: i passi
   // sui suoi campi si saltano, e la spunta si racconta per quello che fa lì.
   const lettore = ctx?.user?.ruolo === 'lettore';
+  const admin = ctx?.user?.ruolo === 'admin';
   return [
     {
       hash: '#/scadenze/elenco',
@@ -29,13 +30,17 @@ export function passi(ctx) {
       titolo: 'In ordine di data',
       testo: 'In cima quelle già scadute, poi le prossime. Il colore dice se una scadenza è nel suo preavviso: ognuna ha il suo, perché per rinnovare un contratto servono settimane e per pagare un bollo un giorno. ' + (lettore
         ? 'La spunta a sinistra dice se è già stata fatta; un clic sulla riga apre la scheda in consultazione.'
-        : 'La spunta a sinistra la segna fatta; se si ripete, nasce subito la successiva, e per cinque secondi c\'è «Annulla».'),
+        : 'La spunta a sinistra la segna fatta; se si ripete, nasce subito la successiva, e per cinque secondi c\'è «Annulla». Con ✏️ apri la scheda per modificarla'
+          + (admin ? ', con 🗑️ la elimini.' : '.')),
     },
     {
       hash: '#/scadenze/calendario',
       selettore: '.dir-cal',
       titolo: 'Le stesse scadenze, sul calendario',
-      testo: 'L\'elenco dice cosa sistemare adesso; il mese dice quale settimana è piena di rinnovi. Quelle che si ripetono compaiono anche nei mesi a venire, tratteggiate: sono le ripetizioni previste, che nascono davvero quando si spunta quella prima.',
+      testo: 'L\'elenco dice cosa sistemare adesso; il mese dice quale settimana è piena di rinnovi. Quelle che si ripetono compaiono anche nei mesi a venire, tratteggiate: sono le ripetizioni previste, che nascono davvero quando si spunta quella prima. '
+        + (lettore
+          ? 'Clicca un giorno per vedere che cosa scade.'
+          : 'Clicca un giorno per vedere che cosa scade, o per aggiungerci una scadenza con «➕ Scadenza in questa data».'),
     },
     ...(lettore ? [] : [{
       hash: '#/scadenze/nuova',

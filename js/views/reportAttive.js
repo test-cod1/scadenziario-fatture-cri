@@ -1,6 +1,6 @@
 import { fattureAttive } from '../data/storeAttive.js';
 import { el, clear, esc, fmtEuro, fmtEuroCompatto, rendiCliccabile, cellaCsv } from '../lib/ui.js';
-import { FILTRO_CLIENTE_KEY } from '../lib/filtriReport.js';
+import { FILTRO_CLIENTE_KEY, valoreFiltroSoggetto } from '../lib/filtriReport.js';
 import { raggruppaPerSoggetto } from '../lib/soggetti.js';
 
 const MESI = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
@@ -147,7 +147,7 @@ function renderStats(node, righe) {
 // riga sola (vedi lib/soggetti.js).
 function perCliente(righe) {
   return raggruppaPerSoggetto(righe, 'cliente').map(s => {
-    const g = { cliente: s.nome, partita_iva: s.partita_iva, n: 0, fatturato: 0, incassato: 0, stornato: 0, residuo: 0, giorni: [] };
+    const g = { cliente: s.nome, partita_iva: s.partita_iva, filtro: valoreFiltroSoggetto(s, 'cliente'), n: 0, fatturato: 0, incassato: 0, stornato: 0, residuo: 0, giorni: [] };
     for (const f of s.righe) {
       g.n++; g.fatturato += Number(f.importo || 0); g.incassato += f._incassato; g.stornato += (f._stornato || 0); g.residuo += f._residuo;
       const gi = giorniIncasso(f);
@@ -215,7 +215,9 @@ function renderClienti(node, gruppi, ricerca, ctx, sort, onSort) {
       <td>${g.giorniMedi !== null ? Math.round(g.giorniMedi) + ' gg' : '—'}</td>
     </tr>`);
     rendiCliccabile(tr, () => {
-      sessionStorage.setItem(FILTRO_CLIENTE_KEY, g.cliente === '—' ? '' : g.cliente);
+      // Come nelle passive: il gruppo è per P.IVA, quindi si passa il soggetto
+      // (P.IVA e tutte le grafie) e non solo il nome come testo da cercare.
+      sessionStorage.setItem(FILTRO_CLIENTE_KEY, g.filtro);
       ctx.go('#/scadenziario/attive/fatture');
     });
     tbody.appendChild(tr);

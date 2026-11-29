@@ -218,10 +218,13 @@ function renderTabellaUtenti(zona, utenti, ctx, ricarica) {
             await amministrazione.revocaAutorizzazione(u.id, sezioneId);
           } else {
             await amministrazione.impostaAutorizzazione(u.id, sezioneId, nuovo);
-            // Un profilo ancora "in attesa" non potrebbe entrare comunque: dargli
-            // una sezione significa volerlo dentro, quindi lo si attiva insieme
-            // al permesso invece di lasciarlo bloccato senza un motivo visibile.
-            if (u.ruolo === 'in_attesa') {
+            // Un profilo "in attesa" non entra comunque. Può essere un nuovo
+            // iscritto (dargli una sezione significa volerlo dentro) ma anche un
+            // utente SOSPESO, che prima veniva riattivato in silenzio al primo
+            // cambio di permesso. Ora lo si chiede, e «Annulla» lo lascia com'è.
+            if (u.ruolo === 'in_attesa' && await confirmDialog(
+              `${u.email} è in attesa o sospeso: con questo permesso non entra finché non lo attivi. Vuoi attivarlo adesso?`,
+              { okLabel: "Attiva anche l'utente" })) {
               await amministrazione.aggiornaUtente(u.id, { ruolo: 'utente' });
               u.ruolo = 'utente';
             }

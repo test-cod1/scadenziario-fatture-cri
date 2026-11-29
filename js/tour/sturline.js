@@ -1,6 +1,10 @@
 // ============================================================
 //  Passi del tour guidato della sezione PROGETTO STURLINE.
 //  Il motore sta in js/lib/tour.js: qui c'è solo il copione.
+//
+//  La sezione è solo da leggere (i contenuti stanno in js/sturline/dati.js,
+//  non sul database): non ci sono pulsanti che scrivono, quindi il copione
+//  è lo stesso per admin, operatore e sola visualizzazione.
 // ============================================================
 
 export function passi() {
@@ -8,7 +12,7 @@ export function passi() {
     {
       hash: '#/sturline/panoramica',
       titolo: 'Tour guidato',
-      testo: 'Il Progetto Sturline raccoglie le idee per il recupero delle due ville di Via Sturla: chi contattare e dove cercare i fondi, ordinati per argomento.',
+      testo: 'Il Progetto Sturline raccoglie le idee per il recupero delle due ville di Via Sturla: chi contattare e dove cercare i fondi, ordinati per argomento. Usa «Avanti» per proseguire, oppure «Salta tour» in qualsiasi momento.',
     },
     {
       selettore: '.stl-cerca',
@@ -17,13 +21,13 @@ export function passi() {
     },
     {
       selettore: '.stl-capitolo',
-      titolo: 'Da dove partire',
-      testo: 'I primi contatti: il Comitato Nazionale CRI e la Città Metropolitana, proprietaria delle ville. Senza di loro il progetto non si muove.',
+      titolo: 'Primi contatti',
+      testo: 'Da qui si parte: il Comitato Nazionale CRI e la Città Metropolitana, proprietaria delle ville. Senza di loro il progetto non si muove.',
     },
     {
       selettore: '.stl-mappa',
       titolo: 'Gli argomenti',
-      testo: 'Fonti di sostegno, fondazioni, aziende, istituzioni, stampa e idee: ogni riquadro apre la sua pagina, che trovi anche nel menu della sezione.',
+      testo: '«Fonti di sostegno», «Fondazioni», «Aziende e immobiliare», «Istituzioni», «Stampa» e «Idee»: ogni riquadro dice quante voci contiene e apre la sua pagina, che trovi anche nel menu della sezione.',
     },
     {
       hash: '#/sturline/sostegno',

@@ -223,6 +223,7 @@ function renderShell() {
   </div>`);
   layout.querySelector('[data-logout]').addEventListener('click', async () => { await auth.signOut(); location.hash = ''; location.reload(); });
   app.appendChild(layout);
+  collegaMenuMobile(layout);
 
   // Elenco delle sezioni: ci sono tutte, anche quelle non autorizzate (che
   // però non sono cliccabili), come nella home.
@@ -259,6 +260,49 @@ function renderShell() {
     });
     document.body.appendChild(fab);
   }
+}
+
+// Menu dell'account sul telefono. Sotto gli 820 px la barra laterale diventa
+// la barra in basso e perde il piede (nome, «Esci») e le voci di portale
+// (Utenti, Registri, Promemoria, Impostazioni dello scadenziario): senza
+// questo pulsante, da telefono non si poteva né uscire né raggiungerle. Il
+// pannello ricopia le voci di #nav-imp al momento dell'apertura, così segue
+// i permessi e la sezione in cui ci si trova senza un secondo elenco.
+function collegaMenuMobile(layout) {
+  const btn = el('<button type="button" class="menu-mobile solo-mobile" aria-label="Menu dell\'account" aria-haspopup="dialog" aria-expanded="false">☰</button>');
+  layout.querySelector('.main').before(btn);
+  let pannello = null;
+  const chiudi = () => {
+    if (!pannello) return;
+    pannello.remove(); pannello = null;
+    btn.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('click', fuori, true);
+    document.removeEventListener('keydown', esc_, true);
+  };
+  const fuori = (e) => { if (pannello && !pannello.contains(e.target) && e.target !== btn) chiudi(); };
+  const esc_ = (e) => { if (e.key === 'Escape') { chiudi(); btn.focus(); } };
+  btn.addEventListener('click', () => {
+    if (pannello) return chiudi();
+    pannello = el(`<div class="menu-mobile-pannello" role="dialog" aria-label="Menu dell'account">
+      <div class="mm-chi"><b>${esc(currentUser.nome || currentUser.email)}</b><span>${esc(currentUser.ruoloPortale === 'super_admin' ? 'amministratore portale' : 'utente')}</span></div>
+      <nav class="mm-voci"></nav>
+      <button type="button" class="btn mm-esci">Esci</button>
+    </div>`);
+    const voci = pannello.querySelector('.mm-voci');
+    for (const a of document.querySelectorAll('#nav-imp a')) {
+      const copia = a.cloneNode(true);
+      copia.addEventListener('click', chiudi);
+      voci.appendChild(copia);
+    }
+    if (!voci.children.length) voci.remove();
+    pannello.querySelector('.mm-esci').addEventListener('click', async () => { await auth.signOut(); location.hash = ''; location.reload(); });
+    document.body.appendChild(pannello);
+    btn.setAttribute('aria-expanded', 'true');
+    document.addEventListener('click', fuori, true);
+    document.addEventListener('keydown', esc_, true);
+    pannello.querySelector('a, button').focus();
+  });
+  window.addEventListener('hashchange', chiudi);
 }
 
 // Disegna il menu della sezione corrente (sotto l'elenco delle sezioni) e le

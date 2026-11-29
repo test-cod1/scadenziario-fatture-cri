@@ -9,7 +9,7 @@
 import { impegni as store } from '../data/store.js';
 import { LIVELLI, livelloDi, etichettaScadenza, punteggio } from '../calc.js';
 import { el, esc, toast, confirmDialog, fmtDate, fmtDateTime } from '../../lib/ui.js';
-import { sorvegliaUscita } from '../../lib/uscita.js';
+import { sorvegliaUscita, armaGuardiaIndietro } from '../../lib/uscita.js';
 
 const BOZZA = {
   titolo: '', dettagli: '', urgenza: 'media', importanza: 'media',
@@ -117,7 +117,9 @@ export async function renderImpegno(view, id, ctx, data) {
   let urgenza = rec.urgenza || 'media';
   let importanza = rec.importanza || 'media';
 
-  function segnaModificato() { sporco = true; }
+  // Arma anche la guardia sul tasto «indietro» del browser, come le altre
+  // schede (scadenze, procedure): senza, l'indietro usciva senza chiedere.
+  function segnaModificato() { sporco = true; armaGuardiaIndietro(); }
 
   function scegliLivello(campo, valore, segna = true) {
     if (campo === 'urgenza') urgenza = valore; else importanza = valore;

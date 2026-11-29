@@ -26,7 +26,7 @@ export function passi(ctx) {
     {
       selettore: '.grid.stats',
       titolo: 'Il colpo d\'occhio',
-      testo: 'Quanti preventivi hai in archivio e quante sono ancora bozze, quanti sono stati confermati e quanto valgono, e il valore complessivo di tutto l\'archivio.',
+      testo: 'Quanti preventivi hai in archivio e quanti sono ancora bozze, quanti sono stati confermati e quanto valgono, e il valore totale dei preventivi inviati e confermati.',
     },
     {
       selettore: '.toolbar',
@@ -53,7 +53,7 @@ export function passi(ctx) {
       scrive: true,
       selettore: '[data-copia]',
       titolo: 'Duplicare',
-      testo: 'Il pulsante ⧉ crea una copia del preventivo come nuova bozza, con la data di oggi: le assistenze si ripetono, e ricopiare venti campi a mano non ha senso. Accanto ci sono il Word e la stampa in PDF; l\'eliminazione, che non si può annullare, è riservata agli amministratori.',
+      testo: 'Il pulsante ⧉ crea una copia del preventivo come nuova bozza, con la data di oggi: le assistenze si ripetono, e ricopiare venti campi a mano non ha senso. Orari e quantità dei turni restano; le giornate degli anni passati si svuotano, da riscrivere. Accanto ci sono il Word e la stampa in PDF; l\'eliminazione, che non si può annullare, è riservata agli amministratori.',
     },
     {
       hash: '#/assistenze/nuovo',
@@ -126,7 +126,7 @@ export function passi(ctx) {
       hash: '#/assistenze/rubrica',
       selettore: '.toolbar',
       titolo: 'La rubrica dei clienti',
-      testo: 'Tutti i clienti registrati, con codice fiscale, indirizzo e referente. Si riempie da sé mentre prepari i preventivi, e qui si sistemano le schede: correggere un indirizzo qui non tocca i preventivi già fatti, che portano con sé la copia dei dati con cui sono stati scritti.',
+      testo: 'Tutti i clienti registrati, con codice fiscale, indirizzo e referente. Si riempie da sé mentre prepari i preventivi; con «➕ Nuovo cliente» ne aggiungi uno a mano, e con ✎ e 🗑️ sistemi o elimini una scheda. Correggere un indirizzo qui non tocca i preventivi già fatti, che portano con sé la copia dei dati con cui sono stati scritti.',
       perLettore: {
         testo: 'Tutti i clienti registrati, con codice fiscale, indirizzo e referente. Le schede si consultano da qui; i preventivi già fatti portano con sé la copia dei dati con cui sono stati scritti.',
       },
@@ -135,7 +135,10 @@ export function passi(ctx) {
       hash: '#/assistenze/impostazioni',
       selettore: '#tariffe',
       titolo: 'Il tariffario',
-      testo: 'Qui vivono le voci che si possono mettere in un preventivo. Una voce «a ore» si moltiplica per la durata del turno; una «a prezzo fisso» vale una volta per turno, comunque duri — è il caso del gazebo.',
+      testo: 'Qui vivono le voci che si possono mettere in un preventivo. Una voce «a ore» si moltiplica per la durata del turno; una «a prezzo fisso» vale una volta per turno, comunque duri — è il caso del gazebo. Con «➕ Aggiungi voce» ne crei una nuova; le modifiche di questa pagina valgono dopo «💾 Salva impostazioni», in alto.',
+      perLettore: {
+        testo: 'Qui vivono le voci che si possono mettere in un preventivo. Una voce «a ore» si moltiplica per la durata del turno; una «a prezzo fisso» vale una volta per turno, comunque duri — è il caso del gazebo. Con la sola visualizzazione le impostazioni si leggono, ma non si cambiano.',
+      },
     },
     {
       selettore: '#f-ruolo',

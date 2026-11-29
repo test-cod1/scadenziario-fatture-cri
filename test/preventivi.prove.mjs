@@ -169,6 +169,21 @@ prova('in Italia non ci sono pedaggi, all\'estero sì', () => {
   uguale(trasporti.calcola({ ...base, estero: true }, impT).pedaggi, 40);
 });
 
+prova('il pernottamento a camera e quello a persona sono alternativi, non si sommano', () => {
+  const base = { kmTotali: 100, mezzoId: 'ambulanza', prezzoCarburante: 1.7, tariffaKm: 1.2,
+    persone: 4, pernottamentoOn: true, notti: 2 };
+  // entrambi compilati: vale la tariffa a camera (2 notti × 2 camere × 80)
+  const entrambi = trasporti.calcola({ ...base, camere: 2, prezzoCameraNotte: 80, prezzoPersonaNotte: 30 }, impT);
+  uguale(entrambi.pernottamento, 320);
+  uguale(entrambi.pernPersone, 0);
+  uguale(entrambi.passthrough, 320, 'nessun doppio conteggio nel totale');
+  // solo a persona (camere vuote o prezzo camera 0): 2 notti × 4 persone × 30
+  uguale(trasporti.calcola({ ...base, prezzoPersonaNotte: 30 }, impT).pernottamento, 240);
+  uguale(trasporti.calcola({ ...base, camere: 2, prezzoCameraNotte: 0, prezzoPersonaNotte: 30 }, impT).pernottamento, 240);
+  // sezione spenta: niente in ogni caso
+  uguale(trasporti.calcola({ ...base, pernottamentoOn: false, camere: 2, prezzoCameraNotte: 80, prezzoPersonaNotte: 30 }, impT).pernottamento, 0);
+});
+
 prova('l\'addebito è km per tariffa più le voci a rimborso, e il margine è la differenza', () => {
   const r = trasporti.calcola({
     kmTotali: 640, mezzoId: 'ambulanza', prezzoCarburante: 1.75, tariffaKm: 1.2,

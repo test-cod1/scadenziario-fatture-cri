@@ -103,6 +103,10 @@ export async function apriEditor(id, ctx, onSaved) {
     return;
   }
   let viaAI = false; // il file non viene conservato: serve solo a sapere se i campi vengono dall'AI
+  // P.IVA letta dal file: non ha un campo nel modulo, ma va salvata come fa il
+  // caricamento multiplo, altrimenti report, doppioni e note di credito non
+  // riconoscono il fornitore.
+  let pivaLetta = null;
   // I pagamenti vengono scritti sul database subito, non al "Salva": se non
   // segnassimo la cosa, chiudendo con Annulla/✕ la dashboard resterebbe ferma
   // a stato e residuo precedenti.
@@ -233,6 +237,7 @@ export async function apriEditor(id, ctx, onSaved) {
       if (estratti.note) body.querySelector('#f-note').value = estratti.note;
       compilaRitenuta(body.querySelector('#f-ritenuta'), estratti);
       viaAI = !!estratti._viaAI;
+      pivaLetta = estratti.partita_iva || null;
       hint.textContent = '✅ Campi compilati automaticamente — confronta con l\'anteprima qui a fianco e correggi se necessario prima di salvare.';
     } catch (err) {
       hint.textContent = '';
@@ -318,6 +323,7 @@ export async function apriEditor(id, ctx, onSaved) {
       metodo_pagamento: body.querySelector('#f-metodo').value || null,
       note: body.querySelector('#f-note').value.trim() || null,
     };
+    if (pivaLetta) payload.partita_iva = pivaLetta;
     if (!payload.fornitore) { err.textContent = payload.tipo_documento === 'f24' ? 'La descrizione è obbligatoria.' : 'Il fornitore è obbligatorio.'; return; }
     if (payload.importo === null || payload.importo <= 0) { err.textContent = 'Indica un importo valido.'; return; }
     const rit = payload.tipo_documento === 'f24' ? { ritenuta: null, ritenuta_codice_tributo: null } : leggiRitenuta(body.querySelector('#f-ritenuta'));
@@ -672,6 +678,11 @@ export function apriNuovaNotaCredito(ctx, onSaved, fatturaPreselezionata, inizia
   footer.querySelector('#nc-cancel').addEventListener('click', close);
 
   const selezionate = new Map(); // fattura_id -> importo
+  // Residuo di ogni fattura, per avvisare se lo storno lo supera: senza
+  // avviso l'eccedenza spariva (il residuo si ferma a zero) e un errore di
+  // battitura (1.500 invece di 150) chiudeva la fattura come stornata.
+  const residui = new Map();
+  if (fatturaPreselezionata) residui.set(fatturaPreselezionata.id, fatturaPreselezionata._residuo);
 
   function aggiornaRiepilogo() {
     const tot = [...selezionate.values()].reduce((s, v) => s + v, 0);
@@ -721,6 +732,7 @@ export function apriNuovaNotaCredito(ctx, onSaved, fatturaPreselezionata, inizia
   }
 
   fatture.list().then(tutte => {
+    for (const f of tutte) residui.set(f.id, f._residuo);
     // La fattura preselezionata ha una riga fissa, sempre visibile, separata
     // dall'elenco cercabile qui sotto: così resta sempre sotto controllo,
     // anche se ce ne sono più di 200 (il limite di visualizzazione
@@ -770,6 +782,10 @@ export function apriNuovaNotaCredito(ctx, onSaved, fatturaPreselezionata, inizia
     if (!selezionate.size) { err.textContent = 'Seleziona almeno una fattura da stornare.'; return; }
     const righe = [...selezionate.entries()].map(([fattura_id, importo]) => ({ fattura_id, importo }));
     if (righe.some(r => !r.importo || r.importo <= 0)) { err.textContent = 'Ogni fattura selezionata deve avere un importo valido.'; return; }
+    const oltre = righe.filter(r => residui.has(r.fattura_id) && r.importo - (residui.get(r.fattura_id) || 0) > 0.005);
+    if (oltre.length && !await confirmDialog(
+      `Lo storno supera quanto resta da pagare su ${oltre.length === 1 ? '1 fattura' : oltre.length + ' fatture'} (${oltre.map(r => `${fmtEuro(r.importo)} su un residuo di ${fmtEuro(residui.get(r.fattura_id))}`).join('; ')}). L'eccedenza non comparirà da nessuna parte. Registrare lo stesso?`,
+      { okLabel: 'Registra lo stesso' })) return;
     const btn = footer.querySelector('#nc-save'); const old = btn.innerHTML;
     btn.disabled = true; btn.innerHTML = '<span class="spinner sm"></span> Registrazione…';
     try {

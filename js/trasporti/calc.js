@@ -111,8 +111,13 @@ export function calcola(input, imp = DEFAULT_IMPOSTAZIONI) {
   const pasti = input.pastiOn ? centesimi(n(input.persone) * n(input.pastiPersona) * n(input.pastoCosto)) : 0;
 
   // --- Pernottamento (sezione disattivabile: conta solo se pernottamentoOn) ---
-  const pernCamere = input.pernottamentoOn ? centesimi(n(input.notti) * n(input.camere) * n(input.prezzoCameraNotte)) : 0;
-  const pernPersone = input.pernottamentoOn ? centesimi(n(input.notti) * n(input.persone) * n(input.prezzoPersonaNotte)) : 0;
+  // Le due tariffe sono ALTERNATIVE (29/11/2026): prima si sommavano, e chi
+  // compilava sia le camere sia il «€ a persona / notte» pagava il
+  // pernottamento due volte. Se c'è una tariffa a camera (camere × prezzo > 0)
+  // vale quella; altrimenti la tariffa a persona.
+  const usaCamere = n(input.camere) * n(input.prezzoCameraNotte) > 0;
+  const pernCamere = (input.pernottamentoOn && usaCamere) ? centesimi(n(input.notti) * n(input.camere) * n(input.prezzoCameraNotte)) : 0;
+  const pernPersone = (input.pernottamentoOn && !usaCamere) ? centesimi(n(input.notti) * n(input.persone) * n(input.prezzoPersonaNotte)) : 0;
   const pernottamento = centesimi(pernCamere + pernPersone);
 
   // --- Sanitari (Medico + Infermiere): sezione disattivabile, ogni ruolo

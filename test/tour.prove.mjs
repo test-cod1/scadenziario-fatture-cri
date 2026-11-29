@@ -26,17 +26,34 @@ const conTour = SEZIONI.filter(s => typeof s.tour === 'function');
 // scadenziario ci aggiunge i passi riservati all'admin. Si provano entrambi
 // i ruoli, perché un copione rotto in un solo ramo è comunque rotto.
 const RUOLI = ['admin', 'operatore'];
-const contesto = (ruolo) => ({ user: { id: 'prova', email: 'prova@cri.it', ruolo } });
+const contesto = (ruolo, hash) => ({ user: { id: 'prova', email: 'prova@cri.it', ruolo }, hash });
 
-// Tutti i copioni, un elenco per (sezione × ruolo).
+// Lo scadenziario ha un tour per parte, scelto dall'indirizzo in cui si
+// trova l'utente: si provano entrambi, passando l'hash della parte.
+const PARTI = { scadenziario: ['#/scadenziario/passive/fatture', '#/scadenziario/attive/fatture'] };
+
+// Tutti i copioni, un elenco per (sezione × parte × ruolo).
 async function copioni() {
   const out = [];
   for (const s of conTour) {
     const modulo = await s.tour();
-    for (const ruolo of RUOLI) out.push({ sezione: s, ruolo, passi: modulo.passi(contesto(ruolo)) });
+    for (const hash of PARTI[s.id] || [undefined]) {
+      for (const ruolo of RUOLI) out.push({ sezione: s, ruolo, passi: modulo.passi(contesto(ruolo, hash)) });
+    }
   }
   return out;
 }
+
+prova('lo scadenziario ha un tour per le passive e uno per le attive', async () => {
+  const modulo = await SEZIONI.find(s => s.id === 'scadenziario').tour();
+  for (const ruolo of [...RUOLI, 'lettore']) {
+    const passive = modulo.passi(contesto(ruolo, '#/scadenziario/passive/report'));
+    const attive = modulo.passi(contesto(ruolo, '#/scadenziario/attive/clienti'));
+    vero(passive.every(p => !p.hash || !p.hash.includes('/attive/')), `passive (${ruolo}): un passo porta nelle attive`);
+    vero(attive.every(p => !p.hash || !p.hash.includes('/passive/')), `attive (${ruolo}): un passo porta nelle passive`);
+    uguale(attive[0].hash, '#/scadenziario/attive/fatture', `attive (${ruolo}): il tour non parte dalle fatture attive`);
+  }
+});
 
 prova('ogni sezione già sviluppata ha il suo tour', () => {
   // Una sezione ancora da costruire non ha pagine da mostrare, quindi non ha
@@ -83,7 +100,7 @@ prova('ogni passo dice qualcosa: ha titolo e testo', async () => {
 // perché si divide in due parti con menu diversi. Sono elencate qui a mano,
 // e se cambiano lì questa prova fallisce: è il segnale, non un difetto.
 const PAGINE_FUORI_DA_SEZIONI = {
-  scadenziario: ['passive', 'attive', 'fatture', 'proposte', 'ritenute', 'report', 'impostazioni'],
+  scadenziario: ['passive', 'attive', 'fatture', 'proposte', 'ritenute', 'report', 'clienti', 'impostazioni'],
 };
 
 prova('gli hash puntano a pagine che esistono davvero nel menu', async () => {

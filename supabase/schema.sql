@@ -1113,9 +1113,18 @@ alter table public.impostazioni_trasferte enable row level security;
 
 drop policy if exists prev_read on public.preventivi;
 create policy prev_read on public.preventivi for select using (public.accede_a('trasporti'));
+-- Scrivere: chiunque acceda ai trasporti. Eliminare: solo l'admin della
+-- sezione, come per assistenze e formazione (patch-2026-11-29-trasporti-cancellazione.sql).
 drop policy if exists prev_write on public.preventivi;
-create policy prev_write on public.preventivi for all
+drop policy if exists prev_insert on public.preventivi;
+create policy prev_insert on public.preventivi for insert
+  with check (public.accede_a('trasporti'));
+drop policy if exists prev_update on public.preventivi;
+create policy prev_update on public.preventivi for update
   using (public.accede_a('trasporti')) with check (public.accede_a('trasporti'));
+drop policy if exists prev_delete on public.preventivi;
+create policy prev_delete on public.preventivi for delete
+  using (public.e_admin_sezione('trasporti'));
 
 drop policy if exists imp_trasf_read on public.impostazioni_trasferte;
 create policy imp_trasf_read on public.impostazioni_trasferte for select using (public.accede_a('trasporti'));

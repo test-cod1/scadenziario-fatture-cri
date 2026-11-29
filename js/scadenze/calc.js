@@ -45,15 +45,41 @@ export function giorniA(iso, da = oggiISO()) {
 // e se quel giorno nel mese d'arrivo non c'è si prende l'ultimo: un
 // contratto che scade il 31 gennaio, mensile, scade poi il 28 (o 29)
 // febbraio, e non il 3 marzo. Dal 28 febbraio annuale si arriva al 28.
-export function prossimaData(iso, ricorrenza) {
+//
+// giornoBase (facoltativo, 29/11/2026): il giorno da cui la ricorrenza è
+// partita. Senza, dal 31/01 si andava al 28/02 e poi si restava al 28 per
+// sempre, perché il 28 diventava il nuovo giorno. Il giorno base vale solo
+// quando la data di partenza è l'ultimo del mese ed è più piccolo del base,
+// cioè quando quel giorno è stato davvero «tagliato» da un mese corto: una
+// data spostata a mano a metà mese tiene il suo giorno.
+export function prossimaData(iso, ricorrenza, giornoBase = null) {
   const mesi = ricorrenzaDi(ricorrenza).mesi;
   if (!mesi || !iso) return null;
   const y = +iso.slice(0, 4), m = +iso.slice(5, 7) - 1, d = +iso.slice(8, 10);
+  const base = Number(giornoBase);
+  const ultimoDiPartenza = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  const giorno = (Number.isInteger(base) && base > d && base <= 31 && d === ultimoDiPartenza) ? base : d;
   const totale = m + mesi;
   const anno = y + Math.floor(totale / 12);
   const mese = totale % 12;
   const ultimo = new Date(Date.UTC(anno, mese + 1, 0)).getUTCDate();
-  return `${anno}-${String(mese + 1).padStart(2, '0')}-${String(Math.min(d, ultimo)).padStart(2, '0')}`;
+  return `${anno}-${String(mese + 1).padStart(2, '0')}-${String(Math.min(giorno, ultimo)).padStart(2, '0')}`;
+}
+
+// Il giorno base di una ricorrente, senza colonne nuove: è il giorno della
+// prima scadenza della catena, risalendo i precedente_id fra le righe che si
+// hanno già in memoria (l'elenco della sezione, che le contiene tutte, fatte
+// comprese). Se la catena non è disponibile resta il giorno della scadenza
+// stessa. Il limite ai passi protegge da catene corrotte (un ciclo).
+export function giornoBaseDi(s, elenco = []) {
+  if (!s?.data_scadenza) return null;
+  const perId = new Map((elenco || []).map(r => [r.id, r]));
+  let cur = s;
+  for (let passi = 0; passi < 1000 && cur.precedente_id && perId.has(cur.precedente_id); passi++) {
+    cur = perId.get(cur.precedente_id);
+  }
+  const g = +String(cur.data_scadenza || s.data_scadenza).slice(8, 10);
+  return Number.isInteger(g) && g >= 1 ? g : null;
 }
 
 // Lo stato di una scadenza, per colore e filtri:
@@ -111,8 +137,9 @@ export function totali(elenco, da = oggiISO()) {
 
 // La scadenza che nasce quando si segna fatta una ricorrente: stessi dati,
 // data spostata in avanti, di nuovo da fare.
-export function successiva(s) {
-  const data = prossimaData(s.data_scadenza, s.ricorrenza);
+// giornoBase: vedi prossimaData (chi chiama può ricavarlo con giornoBaseDi).
+export function successiva(s, giornoBase = null) {
+  const data = prossimaData(s.data_scadenza, s.ricorrenza, giornoBase);
   if (!data) return null;
   const { id, created_at, updated_at, created_by, fatta, fatta_il, ...resto } = s;
   return { ...resto, data_scadenza: data, fatta: false, fatta_il: null, precedente_id: id };

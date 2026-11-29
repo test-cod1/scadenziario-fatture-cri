@@ -6,6 +6,11 @@ export async function renderDashboard(view, ctx) {
   // Niente clear(view): la pagina la svuota gia' il router del portale, che ci
   // lascia in cima la riga di ritorno alla home delle sezioni.
   const list = await preventivi.list();
+  // Eliminare un preventivo è irreversibile e tocca il lavoro di tutti:
+  // resta agli admin della sezione, come in assistenze e formazione e come la
+  // policy di cancellazione lato database (patch-2026-11-29). All'operatore
+  // restano Word e stampa.
+  const admin = ctx.user?.ruolo === 'admin';
 
   const head = el(`<div class="page-head">
     <div><h1>Preventivi</h1><p>Trasporti sanitari fuori Genova · storico e nuovi preventivi</p></div>
@@ -82,7 +87,7 @@ export async function renderDashboard(view, ctx) {
         <td style="white-space:nowrap;text-align:right">
           <button class="btn ghost sm" data-word title="Scarica in Word">📄</button>
           <button class="btn ghost sm" data-pdf title="Stampa / PDF">🖨️</button>
-          <button class="btn ghost sm" data-del data-scrive title="Elimina">🗑️</button>
+          ${admin ? '<button class="btn ghost sm" data-del title="Elimina">🗑️</button>' : ''}
         </td>
       </tr>`);
       tr.addEventListener('click', (e) => {
@@ -99,7 +104,7 @@ export async function renderDashboard(view, ctx) {
           await scaricaDocx(p, ctx.imp);
         } catch (e) { toast('Generazione Word non riuscita: ' + e.message, 'err'); }
       });
-      tr.querySelector('[data-del]').addEventListener('click', async () => {
+      tr.querySelector('[data-del]')?.addEventListener('click', async () => {
         if (!await confirmDialog(`Eliminare il preventivo "${p.titolo || 'senza titolo'}"?`, { danger: true, okLabel: 'Elimina' })) return;
         try {
           await preventivi.remove(p.id);

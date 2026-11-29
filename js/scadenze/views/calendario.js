@@ -15,7 +15,7 @@
 //  si premono a ripetizione e rileggere il database a ogni colpo non serve.
 // ============================================================
 import { scadenze as store } from '../data/store.js';
-import { stato, etichetta, ordina, ricorrenzaDi, prossimaData, oggiISO } from '../calc.js';
+import { stato, etichetta, ordina, ricorrenzaDi, prossimaData, giornoBaseDi, oggiISO } from '../calc.js';
 import {
   GIORNI_SETTIMANA, grigliaMese, meseDi, meseValido, spostaMese, nomeMese, nomeGiorno,
 } from '../../direttore/calc.js';
@@ -90,8 +90,11 @@ export async function renderCalendario(view, ctx, mese) {
       }
       if (s.fatta || !ricorrenzaDi(s.ricorrenza).mesi) continue;
       let d = s.data_scadenza;
+      // Il giorno da cui la ricorrenza è partita (prima riga della catena):
+      // senza, una mensile dal 31 dopo febbraio restava al 28 per sempre.
+      const base = giornoBaseDi(s, elenco);
       for (let n = 0; n < MAX_RIPETIZIONI; n++) {
-        d = prossimaData(d, s.ricorrenza);
+        d = prossimaData(d, s.ricorrenza, base);
         if (!d || d > a) break;
         if (d >= da) voci.push({ s, data: d, prevista: true });
       }
