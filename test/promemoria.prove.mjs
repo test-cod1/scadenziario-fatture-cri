@@ -80,6 +80,19 @@ prova('oggetto e testo dicono cosa c\'è, e i nomi sono protetti nell\'HTML', ()
   vero(e.testo.includes('https://x/#/portale/promemoria'), 'manca il link per spegnerli');
 });
 
+prova('un impegno passato è «scaduto», una fattura «scaduta»', () => {
+  const sel = {
+    passive: [{ fornitore: 'Enel', numero_fattura: '1', scadenza: '2026-10-10', _residuo: 120 }],
+    attive: [],
+    impegni: [{ titolo: 'Preparare relazione', scadenza: '2026-10-12', importanza: 'media', fatto: false }],
+    scadenze: [{ titolo: 'Polizza', data_scadenza: '2026-10-20', preavviso_giorni: 0, fatta: false }],
+  };
+  const e = componiPromemoria({ nome: '', oggi: MARTEDI, sel, indirizzo: 'https://x' });
+  vero(e.testo.includes('Preparare relazione: scaduto il 12/10/2026'), 'l’impegno deve dire «scaduto»');
+  vero(e.testo.includes('scaduta il 10/10/2026'), 'la fattura deve dire «scaduta»');
+  vero(e.testo.includes('Polizza: scade oggi'), 'la scadenza di oggi deve dire «scade oggi»');
+});
+
 prova('sospesi, in attesa e password provvisoria: nessuna sezione', () => {
   const aut = [{ utente_id: 'u', sezione: 'scadenziario' }];
   uguale([...accessiDi({ id: 'u', ruolo: 'utente' }, aut)], ['scadenziario']);

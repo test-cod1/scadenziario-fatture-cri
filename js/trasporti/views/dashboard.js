@@ -1,6 +1,7 @@
 import { preventivi } from '../data/store.js';
 import { el, clear, fmtEuro, fmtDate, fmtKm, esc, toast, confirmDialog, rendiCliccabile } from '../lib/ui.js';
 import { stampaPreventivo } from '../lib/stampa.js';
+import { normalizzaPreventivo } from '../calc.js';
 
 export async function renderDashboard(view, ctx) {
   // Niente clear(view): la pagina la svuota gia' il router del portale, che ci
@@ -44,7 +45,7 @@ export async function renderDashboard(view, ctx) {
 
   // toolbar
   const toolbar = el(`<div class="toolbar">
-    <div class="search"><span class="search-icon" aria-hidden="true">🔍</span><input type="text" id="q" placeholder="Cerca per titolo o destinazione…"></div>
+    <div class="search"><span class="search-icon" aria-hidden="true">🔍</span><input type="text" id="q" placeholder="Cerca per titolo, cliente o destinazione…"></div>
   </div>`);
   view.appendChild(toolbar);
 
@@ -69,7 +70,7 @@ export async function renderDashboard(view, ctx) {
     clear(tbody);
     const filtered = list.filter(p => {
       if (!q) return true;
-      const hay = [p.titolo, destLabel(p)].join(' ').toLowerCase();
+      const hay = [p.titolo, p.cliente, destLabel(p)].join(' ').toLowerCase();
       return hay.includes(q);
     });
     if (!filtered.length) {
@@ -100,14 +101,18 @@ export async function renderDashboard(view, ctx) {
         if (e.target.closest('button')) return;
         ctx.go(`#/trasporti/preventivo/${p.id}`);
       });
+      // Il record va normalizzato come fa l'editor (vedi calc.js): il
+      // documento ricalcola i totali, e un preventivo salvato prima degli
+      // interruttori uscirebbe con pasti, pernottamento, sanitari e materiale
+      // a zero.
       tr.querySelector('[data-pdf]').addEventListener('click', async () => {
-        try { await stampaPreventivo(p, ctx.imp); }
+        try { await stampaPreventivo(normalizzaPreventivo(p, ctx.imp), ctx.imp); }
         catch (e) { toast('Stampa non riuscita: ' + e.message, 'err'); }
       });
       tr.querySelector('[data-word]').addEventListener('click', async () => {
         try {
           const { scaricaDocx } = await import('../lib/docx.js');
-          await scaricaDocx(p, ctx.imp);
+          await scaricaDocx(normalizzaPreventivo(p, ctx.imp), ctx.imp);
         } catch (e) { toast('Generazione Word non riuscita: ' + e.message, 'err'); }
       });
       tr.querySelector('[data-del]')?.addEventListener('click', async () => {

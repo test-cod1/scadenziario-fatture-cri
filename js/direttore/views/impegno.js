@@ -40,6 +40,14 @@ export async function renderImpegno(view, id, ctx, data) {
   const BOZZA_QUI = daCalendario ? { ...BOZZA, scadenza: data } : BOZZA;
   const ritorno = daCalendario ? `#/direttore/calendario/${data.slice(0, 7)}` : '#/direttore/impegni';
   let rec = nuovo ? { ...BOZZA_QUI } : await store.get(id);
+  // Un impegno eliminato da un collega (o un indirizzo sbagliato): lo si
+  // dice e si rimanda all'elenco, invece di un errore tecnico.
+  if (!rec) {
+    view.appendChild(el(`<div class="empty-state"><div class="big">🔎</div>
+      <p><b>Impegno non trovato</b></p>
+      <p>Può essere stato eliminato da un collega. <a href="#/direttore/impegni">Torna all’elenco</a>.</p></div>`));
+    return;
+  }
   let sporco = false;
 
   const editor = el(`<div class="dir-editor">

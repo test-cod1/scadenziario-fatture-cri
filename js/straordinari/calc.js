@@ -36,11 +36,15 @@ export function minuti(hhmm) {
 // Durata fra due orari. A cavallo della mezzanotte (22:00 → 01:00, che in
 // centrale capita spesso) la differenza è negativa: si aggiunge un giro di
 // orologio invece di restituire un numero senza senso.
+// Inizio e fine uguali valgono 0 ore, come nelle assistenze: prima
+// contavano 24 h, e un «09:00 → 09:00» scritto per sbaglio diventava una
+// giornata intera di straordinario. Un turno di 24 ore si scrive a mano.
 export function durataOre(dalle, alle) {
   const a = minuti(dalle), b = minuti(alle);
   if (a === null || b === null) return null;
   let diff = b - a;
-  if (diff <= 0) diff += 24 * 60;
+  if (diff === 0) return 0;
+  if (diff < 0) diff += 24 * 60;
   return Math.round((diff / 60) * 100) / 100;
 }
 
@@ -51,7 +55,11 @@ export function parseOre(s) {
   if (typeof s === 'number') return Number.isFinite(s) ? s : null;
   const t = String(s).trim().replace(',', '.');
   const oreMinuti = /^(\d{1,2}):(\d{2})$/.exec(t);
-  if (oreMinuti) return Number(oreMinuti[1]) + Number(oreMinuti[2]) / 60;
+  if (oreMinuti) {
+    // «7:75» non è un orario: prima diventava 8,25 h senza dire nulla.
+    const mi = Number(oreMinuti[2]);
+    return mi > 59 ? null : Number(oreMinuti[1]) + mi / 60;
+  }
   const n = Number(t);
   return Number.isFinite(n) ? n : null;
 }
@@ -238,8 +246,13 @@ export const IMPOSTAZIONI_DEFAULT = {
 
 export function mergeImpostazioni(dati) {
   const d = dati && typeof dati === 'object' ? dati : {};
-  const causali = Array.isArray(d.causali) ? d.causali.map(c => String(c).trim()).filter(Boolean) : null;
-  return {
-    causali: causali && causali.length ? causali : [...IMPOSTAZIONI_DEFAULT.causali],
-  };
+  // Un elenco vuoto è una scelta (la pagina Impostazioni lo dice: «Nessuna
+  // causale: il campo resterà libero») e va rispettato; l'elenco di
+  // partenza vale solo quando la chiave manca del tutto, cioè quando le
+  // impostazioni non sono mai state salvate. Come per tariffario e catalogo
+  // nelle altre sezioni.
+  const causali = Array.isArray(d.causali)
+    ? d.causali.map(c => String(c ?? '').trim()).filter(Boolean)
+    : [...IMPOSTAZIONI_DEFAULT.causali];
+  return { causali };
 }

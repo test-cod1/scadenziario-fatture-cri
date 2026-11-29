@@ -39,13 +39,16 @@ export function costruisciBlocchi(prev, imp) {
   const blocchi = [];
 
   // ---- destinatario ----
+  // Stesse formule della formazione e dei trasporti ("Spett.le" e "Alla
+  // c.a."): i tre preventivi del Comitato si presentano allo stesso modo.
+  blocchi.push({ t: 'p', testo: 'Spett.le' });
   const dest = [prev.cliente, prev.cliente_indirizzo, prev.cliente_cf ? `C.F./P.I. ${prev.cliente_cf}` : '']
     .filter(Boolean);
   for (const [i, riga] of dest.entries()) {
     blocchi.push({ t: 'p', testo: riga, grassetto: i === 0 });
   }
+  if (prev.referente) blocchi.push({ t: 'p', testo: `Alla c.a. ${prev.referente}` });
   const rif = [
-    prev.referente ? `Referente: ${prev.referente}` : '',
     prev.referente_email ? `Email: ${prev.referente_email}` : '',
     prev.referente_telefono ? `Telefono: ${prev.referente_telefono}` : '',
   ].filter(Boolean);
@@ -56,10 +59,13 @@ export function costruisciBlocchi(prev, imp) {
   blocchi.push({ t: 'p', testo: `Genova, ${fmtData(prev.data_documento)}`, allineamento: 'destra' });
 
   // ---- oggetto ----
+  // Il trattino e il luogo si aggiungono solo se c'è qualcosa da dire: con
+  // l'oggetto vuoto usciva «…assistenza sanitaria — .» (o «— , presso X.»).
+  const oggetto = String(prev.oggetto || '').trim();
   const luogo = prev.luogo ? `, presso ${prev.luogo}` : '';
   blocchi.push({
     t: 'p',
-    testo: `Oggetto: preventivo di spesa per servizio di assistenza sanitaria — ${prev.oggetto || ''}${luogo}.`,
+    testo: `Oggetto: preventivo di spesa per servizio di assistenza sanitaria${oggetto ? ` — ${oggetto}` : ''}${luogo}.`,
     grassetto: true,
   });
   blocchi.push({ t: 'spazio' });

@@ -21,6 +21,13 @@ export async function renderModifica(view, id, ctx, cartellaIniziale) {
     return;
   }
   let [rec, tutte] = await Promise.all([nuova ? { ...BOZZA } : store.get(id), storeC.list()]);
+  // store.get restituisce null per una procedura che non c'è più: come nella
+  // vista della procedura, lo si dice invece di fermarsi su un errore.
+  if (!rec) {
+    view.appendChild(el(`<div class="empty-state"><div class="big">🔎</div><p><b>Procedura non trovata</b></p>
+      <p>Forse è stata eliminata. <a href="#/procedure/elenco">Torna alle procedure</a>.</p></div>`));
+    return;
+  }
   if (nuova && cartellaIniziale && tutte.some(c => c.id === cartellaIniziale)) rec.cartella_id = cartellaIniziale;
   const albero = alberoPiatto(tutte);
   let sporco = false;

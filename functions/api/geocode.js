@@ -43,8 +43,16 @@ export async function onRequestGet(context) {
   const api = new URL('https://api.openrouteservice.org/geocode/search');
   api.searchParams.set('text', text);
   api.searchParams.set('size', size);
-  // privilegia risultati europei ma senza escludere gli altri
-  api.searchParams.set('boundary.country', 'IT,FR,DE,AT,CH,SI,ES,PT,BE,NL,LU,HR,HU,CZ,SK,PL,DK,SE,NO,FI,GR,RO,BG,IE,GB,EE,LV,LT,SM,AD,MC,RS,BA,ME,MK,AL');
+  // Filtro RIGIDO sui Paesi europei: per Pelias boundary.country esclude
+  // tutto il resto (il vecchio commento diceva «senza escludere gli altri», e
+  // non era vero). Si tiene il filtro e non un semplice focus.point perché è
+  // quello che tiene fuori le omonimie extraeuropee («Genova» in America
+  // Latina, «Roma» negli Stati Uniti) e lascia in cima i risultati italiani.
+  // Elenco: tutta l'UE più i vicini extra-UE raggiungibili in ambulanza
+  // (CH, NO, GB, IS, Balcani, Moldavia, Ucraina) e i microstati (SM, VA, MC,
+  // AD, LI). Solo codici ISO 3166-1: XK (Kosovo) non lo è, e un codice che
+  // Pelias non riconosce rischia di far fallire l'intera ricerca.
+  api.searchParams.set('boundary.country', 'IT,FR,DE,AT,CH,SI,ES,PT,BE,NL,LU,HR,HU,CZ,SK,PL,DK,SE,NO,FI,GR,RO,BG,IE,GB,EE,LV,LT,CY,MT,IS,SM,VA,AD,MC,LI,RS,BA,ME,MK,AL,MD,UA');
 
   let res;
   // La chiave va nell'intestazione Authorization (come già in /api/route) e

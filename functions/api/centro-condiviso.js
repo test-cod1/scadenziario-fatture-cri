@@ -70,7 +70,10 @@ export async function onRequestPost(context) {
     // Link con una scadenza (link_scade_il, patch 2026-11-15): vale fino a
     // quel giorno compreso, ora italiana. Scaduto = come un link inesistente.
     if (centro.link_scade_il && oggiRoma() > centro.link_scade_il) return json({ error: NON_VALIDO }, 404);
-    const movimenti = await tutti(db, `movimenti_analisi?select=${CAMPI_MOVIMENTO}&centro_id=eq.${centro.id}&order=data.desc`);
+    // A blocchi da 1000: l'ordine deve essere unico (id a parità di data),
+    // altrimenti fra un blocco e l'altro righe doppie o saltate. nullsfirst è
+    // il comportamento di sempre di data.desc, scritto per esteso.
+    const movimenti = await tutti(db, `movimenti_analisi?select=${CAMPI_MOVIMENTO}&centro_id=eq.${centro.id}&order=data.desc.nullsfirst,id.asc`);
     const { id: _id, ...visibile } = centro;
     return json({ centro: visibile, movimenti, letto_il: new Date().toISOString() });
   } catch (e) {

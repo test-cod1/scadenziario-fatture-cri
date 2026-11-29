@@ -28,6 +28,26 @@ prova('un corso senza discenti non incide sul totale', () => {
   uguale(r.totale, 0);
 });
 
+prova('tutti i corsi da definire: lo sconto non si applica alla sola trasferta', () => {
+  // Il documento stampa la trasferta piena e dice che lo sconto «si
+  // applicherà»: il totale salvato deve dire lo stesso, non 45 €.
+  const r = formazione.calcola({
+    righe: [corso('blsd', null, 60, 55), corso('ps', 0, 100, 100)],
+    sede_tipo: 'cliente', trasferta: 50, sconto_percentuale: 10,
+  });
+  vero(r.senzaTotale, 'nessun corso ha i discenti');
+  uguale(r.sconto, 0);
+  uguale(r.sconti.length, 0);
+  uguale(r.totale, 50, 'la trasferta piena, come nel documento');
+  // Appena un corso ha i discenti, lo sconto torna a valere.
+  const s = formazione.calcola({
+    righe: [corso('blsd', 10, 60, 55), corso('ps', null, 100, 100)],
+    sede_tipo: 'cliente', trasferta: 50, sconto_percentuale: 10,
+  });
+  uguale(s.sconto, 60);
+  uguale(s.totale, 540);
+});
+
 prova('la trasferta conta solo se il corso è dal committente', () => {
   const righe = [corso('blsd', 8, 60, 55)];
   uguale(formazione.calcola({ righe, sede_tipo: 'cliente', trasferta: 50 }).totale, 490);
@@ -230,4 +250,42 @@ prova('trasporti: la percorrenza si arrotonda prima di entrare nel totale', () =
   const r = trasporti.calcola({ kmTotali: 437.5, mezzoId: 'ambulanza', prezzoCarburante: 1.75, tariffaKm: 1.23 }, impT);
   uguale(r.addebitoKm, 538.13);
   uguale(r.addebito, 538.13);
+});
+
+prova('trasporti: un preventivo salvato prima degli interruttori tiene attive le sue voci', () => {
+  // Nessun flag *On: com'erano i preventivi vecchi. Stampa e Word dall'elenco
+  // devono vedere le stesse voci dell'editor.
+  const vecchio = { id: 'x', titolo: 'Vecchio', input: { kmTotali: 100, mezzoId: 'ambulanza', prezzoCarburante: 1.75, tariffaKm: 1.2,
+    persone: 2, pastiPersona: 1, pastoCosto: 25, notti: 1, camere: 1, prezzoCameraNotte: 80, medico: 100,
+    materiale: [{ desc: 'DPI', importo: 10 }] } };
+  const p = trasporti.normalizzaPreventivo(vecchio, impT);
+  uguale([p.input.pastiOn, p.input.pernottamentoOn, p.input.sanitariOn, p.input.medicoOn, p.input.infermiereOn, p.input.materialeOn],
+    [true, true, true, true, false, true]);
+  const r = trasporti.calcola(p.input, impT);
+  uguale([r.pasti, r.pernottamento, r.medico, r.materiale], [50, 80, 100, 10]);
+  uguale(vecchio.input.pastiOn, undefined, 'il record dell’elenco non va toccato');
+  uguale(p.tappe, []);
+});
+
+prova('trasporti: i flag già salvati restano quelli, e i Sanitari ereditano dal vecchio medicoOn', () => {
+  const nuovo = trasporti.normalizzaInput({ pastiOn: false, pernottamentoOn: false, sanitariOn: false, materialeOn: false, medicoOn: true }, impT);
+  uguale([nuovo.pastiOn, nuovo.pernottamentoOn, nuovo.sanitariOn, nuovo.materialeOn], [false, false, false, false]);
+  uguale(trasporti.normalizzaInput({ medicoOn: false }, impT).sanitariOn, false);
+  uguale(trasporti.normalizzaInput(null, impT).tariffaKm, impT.tariffaKm);
+});
+
+prova('trasporti: la durata del percorso non scrive mai «60m»', () => {
+  uguale(trasporti.testoDurata(59.6), '1h 0m');
+  uguale(trasporti.testoDurata(119.5), '2h 0m');
+  uguale(trasporti.testoDurata(125.2), '2h 5m');
+  uguale(trasporti.testoDurata(0), '0h 0m');
+  uguale(trasporti.testoDurata(undefined), '0h 0m');
+});
+
+prova('trasporti: la data del documento non può essere di un anno passato', async () => {
+  const { dataAmmessa, INIZIO_ANNO, ANNO } = await mod('/js/trasporti/date.js');
+  uguale(INIZIO_ANNO, ANNO + '-01-01');
+  vero(dataAmmessa(''), 'vuota resta ammessa');
+  vero(dataAmmessa(INIZIO_ANNO));
+  vero(!dataAmmessa((ANNO - 1) + '-12-31'), 'l’anno prima va rifiutato');
 });

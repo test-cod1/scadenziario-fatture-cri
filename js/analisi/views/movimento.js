@@ -77,6 +77,7 @@ export function apriSchedaMovimento(centro, rec, tipoIniziale = 'uscita', catego
       try {
         esito = await movimenti.save({
           id: rec?.id,
+          updated_at: rec?.updated_at,   // per la guardia contro le modifiche concorrenti
           centro_id: centro.id,
           tipo: v('#mv-tipo'),
           data: v('#mv-data'),

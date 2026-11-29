@@ -12,6 +12,8 @@ import { el, esc, toast, confirmDialog, todayISO, fmtGiorno } from '../lib/ui.js
 import { collegaOrologio } from '../../lib/orologio.js';
 import { sorvegliaUscita, armaGuardiaIndietro, smettiDiSorvegliare } from '../../lib/uscita.js';
 
+const ORE_NON_VALIDE = 'Ore non valide: scrivi ad esempio 7,5 oppure 7:30 (minuti da 00 a 59).';
+
 export async function renderRegistrazione(view, id, ctx) {
   const nuovo = !id;
   // Chi ha la sezione in sola visualizzazione può arrivare qui dal menu o da
@@ -148,12 +150,24 @@ export async function renderRegistrazione(view, id, ctx) {
     const ore = parseOre(campi.ore.value);
     const hint = editor.querySelector('[data-ore-hint]');
     const d = durataOre(campi.dalle.value, campi.alle.value);
+    // Testo scritto ma non leggibile («7:75», «abc»): lo si dice subito,
+    // invece di ripresentare il suggerimento come se il campo fosse vuoto.
+    if (ore === null && campi.ore.value.trim()) {
+      hint.textContent = ORE_NON_VALIDE;
+      hint.classList.add('avviso');
+      return;
+    }
     if (ore === null) { hint.textContent = 'Si calcolano dagli orari; correggile se avete concordato altro.'; hint.classList.remove('avviso'); return; }
     const segno = tipoDi(rec.tipo).segno;
     const parti = [`Conteggiate ${fmtOre(ore)}${segno < 0 ? ' in meno (recupero)' : ''}.`];
-    if (d !== null && Math.abs(d - ore) > 0.01) parti.push(`Gli orari indicati ne farebbero ${fmtOre(d)}.`);
+    // Inizio e fine uguali: 0 ore (vedi durataOre). Lo si segnala, perché
+    // di solito è un orario sbagliato; un turno di 24 ore si scrive a mano
+    // (e allora, con le ore già scritte, non c'è niente da segnalare).
+    const coincidono = d === 0 && !ore;
+    if (coincidono) parti.push('Inizio e fine coincidono: correggi gli orari (per un turno di 24 ore scrivi le ore a mano).');
+    else if (d !== null && d !== 0 && Math.abs(d - ore) > 0.01) parti.push(`Gli orari indicati ne farebbero ${fmtOre(d)}.`);
     hint.textContent = parti.join(' ');
-    hint.classList.remove('avviso');
+    hint.classList.toggle('avviso', coincidono);
   }
 
   // ---------- tipo (pulsanti invece di una tendina: sono tre e la
@@ -260,6 +274,7 @@ export async function renderRegistrazione(view, id, ctx) {
     const da = raccogli();
     if (!da.dipendente_id) { toast('Scegli il dipendente', 'err'); campi.dipendente.focus(); return; }
     if (!da.data) { toast('Indica il giorno', 'err'); campi.data.focus(); return; }
+    if (da.ore === null && campi.ore.value.trim()) { toast(ORE_NON_VALIDE, 'err'); campi.ore.focus(); return; }
     if (!da.ore || da.ore <= 0) { toast('Indica quante ore', 'err'); campi.ore.focus(); return; }
     if (da.ore > 24) { toast('Le ore di una singola riga non possono superare 24', 'err'); campi.ore.focus(); return; }
 

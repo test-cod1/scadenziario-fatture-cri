@@ -45,7 +45,7 @@ export async function renderPreventivo(view, id, ctx) {
 
   const head = el(`<div class="page-head">
     <div>
-      <h1>${solaLettura ? 'Preventivo' : id ? 'Modifica preventivo' : 'Nuovo preventivo'}</h1>
+      <h1>${solaLettura ? 'Preventivo' : id ? 'Modifica preventivo' : 'Nuovo preventivo'} <span class="chip" id="salvataggio" hidden></span></h1>
       <p>Assistenza sanitaria a manifestazioni ed eventi${solaLettura ? ' · in sola visualizzazione' : ''}</p>
     </div>
     <div class="inline">
@@ -53,15 +53,23 @@ export async function renderPreventivo(view, id, ctx) {
       <button class="btn" id="btn-anteprima">👁 Anteprima</button>
       <button class="btn" id="btn-word">📄 Word</button>
       <button class="btn" id="btn-pdf">🖨️ Stampa / PDF</button>
-      <button class="btn primary" id="btn-save" data-scrive>💾 Salva</button>
+      <button class="btn primary" id="btn-save" title="Salva (Ctrl+S)" data-scrive>💾 Salva</button>
     </div>
   </div>`);
   view.appendChild(head);
 
   // Diventa true alla prima modifica e torna false quando si salva: da qui
-  // dipende l'avviso in uscita.
+  // dipendono l'avviso in uscita e l'etichetta accanto al titolo (come nella
+  // formazione), che dice se quello che si vede è già registrato.
   let sporco = false;
-  const modificato = () => { sporco = true; armaGuardiaIndietro(); };
+  const etichetta = head.querySelector('#salvataggio');
+  function mostraSalvataggio() {
+    etichetta.hidden = !sporco && !prev.id;
+    etichetta.className = 'chip ' + (sporco ? 'warn' : 'ok');
+    etichetta.textContent = sporco ? '● Modifiche non salvate' : '✓ Salvato';
+  }
+  const modificato = () => { sporco = true; armaGuardiaIndietro(); mostraSalvataggio(); };
+  mostraSalvataggio();
 
   const editor = el(`<div class="editor"><div class="col-main"></div><div class="summary"></div></div>`);
   view.appendChild(editor);
@@ -376,7 +384,7 @@ export async function renderPreventivo(view, id, ctx) {
     });
 
     if (!prev.calendario.length) {
-      tbody.appendChild(el(`<tr><td colspan="${5 + prev.voci.length}" class="muted" style="text-align:center;padding:22px">
+      tbody.appendChild(el(`<tr><td colspan="${6 + prev.voci.length}" class="muted" style="text-align:center;padding:22px">
         Nessun turno: aggiungine uno per calcolare il preventivo.</td></tr>`));
     }
   }
@@ -491,6 +499,13 @@ export async function renderPreventivo(view, id, ctx) {
       </div>
     </div>`);
     summary.appendChild(box);
+    // Salva anche sotto il riepilogo, come nella formazione: chi controlla il
+    // totale non deve risalire in cima alla pagina.
+    if (!solaLettura) {
+      const salvaQui = el('<button class="btn primary salva-riepilogo" type="button" data-scrive>💾 Salva il preventivo</button>');
+      salvaQui.addEventListener('click', salva);
+      summary.appendChild(salvaQui);
+    }
     // Basta UNA voce attiva senza prezzo per far uscire un preventivo che
     // regala qualcosa. Prima l'avviso arrivava solo se anche il tariffario
     // era tutto a zero — cioè quasi mai, mentre il caso vero è la voce
@@ -518,9 +533,13 @@ export async function renderPreventivo(view, id, ctx) {
   // ------------------------------------------------------------------
   //  Azioni
   // ------------------------------------------------------------------
+  let salvataggioInCorso = false;
   async function salva() {
-    if (solaLettura) return null;   // il pulsante non c'è: rete per scorciatoie future
+    // Anche Ctrl+S passa di qui: in sola visualizzazione non fa nulla, e un
+    // secondo Ctrl+S mentre il primo salvataggio è in corso non parte.
+    if (salvataggioInCorso || solaLettura) return null;
     if (!prev.cliente) { toast('Manca il cliente', 'err'); return null; }
+    salvataggioInCorso = true;
     const btn = view.querySelector('#btn-save'); const old = btn.innerHTML;
     btn.disabled = true; btn.innerHTML = '<span class="spinner sm"></span> Salvo…';
     try {
@@ -540,6 +559,7 @@ export async function renderPreventivo(view, id, ctx) {
       sporco = false;
       prev.updated_at = salvato.updated_at;
       if (!prev.id) { prev.id = salvato.id; ctx.go(`#/assistenze/preventivo/${salvato.id}`); }
+      mostraSalvataggio();
       return salvato;
     } catch (e) {
       if (e.conflitto) {
@@ -555,10 +575,22 @@ export async function renderPreventivo(view, id, ctx) {
       }
       toast('Errore nel salvataggio: ' + e.message, 'err');
       return null;
-    } finally { btn.disabled = false; btn.innerHTML = old; }
+    } finally { btn.disabled = false; btn.innerHTML = old; salvataggioInCorso = false; }
   }
 
   view.querySelector('#btn-save').addEventListener('click', salva);
+
+  // Ctrl+S (Cmd+S sul Mac) salva invece di aprire il "Salva pagina con nome"
+  // del browser, come nella formazione. Il listener sta sul documento e si
+  // toglie da solo la prima volta che scatta dopo che l'editor è uscito.
+  const scorciatoia = (e) => {
+    if (!editor.isConnected) { document.removeEventListener('keydown', scorciatoia); return; }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      salva();
+    }
+  };
+  document.addEventListener('keydown', scorciatoia);
 
   view.querySelector('#btn-pdf').addEventListener('click', async () => {
     try {

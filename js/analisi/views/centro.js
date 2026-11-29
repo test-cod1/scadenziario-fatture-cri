@@ -113,8 +113,23 @@ export async function renderCentro(view, id, ctx) {
     });
   }
 
+  // Gli anni della tendina si rifanno a ogni disegno: il primo movimento di
+  // un anno nuovo deve far comparire quell'anno subito, non al ricaricamento.
+  // L'anno scelto resta fra le opzioni anche se nel frattempo è rimasto
+  // vuoto, così tendina e filtro dicono la stessa cosa.
+  function aggiornaAnni() {
+    const sel = barra.querySelector('#f-anno');
+    const elenco = anni(dati.movimenti.filter(m => m.centro_id === id));
+    if (stato.anno && !elenco.includes(stato.anno)) elenco.push(stato.anno);
+    elenco.sort().reverse();
+    sel.innerHTML = '<option value="">Tutti gli anni</option>'
+      + elenco.map(a => `<option value="${esc(a)}">${esc(a)}</option>`).join('');
+    sel.value = stato.anno || '';
+  }
+
   function disegna() {
     disegnaTesta();
+    aggiornaAnni();
     const voci = vociDi(centro.id, dati.movimenti, stato);
     const t = totaliDi(voci);
     const quanti = n => `${n} ${n === 1 ? 'movimento' : 'movimenti'} ${nomePeriodo(stato.anno)}`;

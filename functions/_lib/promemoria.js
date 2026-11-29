@@ -83,8 +83,10 @@ const euro = (n) => new Intl.NumberFormat('it-IT', { style: 'currency', currency
 const data = (iso) => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : '—';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-function quando(scadenza, oggi) {
-  if (scadenza < oggi) return 'scaduta il ' + data(scadenza);
+// `maschile` per gli impegni («Preparare la relazione: scaduto il …»);
+// fatture e scadenze sono femminili.
+function quando(scadenza, oggi, maschile = false) {
+  if (scadenza < oggi) return (maschile ? 'scaduto il ' : 'scaduta il ') + data(scadenza);
   if (scadenza === oggi) return 'scade oggi';
   return 'scade il ' + data(scadenza);
 }
@@ -112,7 +114,7 @@ export function componiPromemoria({ nome, oggi, sel, indirizzo }) {
   });
   if (impegni.length) blocchi.push({
     titolo: 'Impegni del Direttore', link: '#/direttore/impegni',
-    righe: impegni.map(i => [i.titolo, quando(i.scadenza, oggi) + (i.importanza === 'alta' ? ' · importante' : ''), i.scadenza < oggi]),
+    righe: impegni.map(i => [i.titolo, quando(i.scadenza, oggi, true) + (i.importanza === 'alta' ? ' · importante' : ''), i.scadenza < oggi]),
   });
   if (scadenze.length) blocchi.push({
     titolo: 'Scadenze', link: '#/scadenze/elenco',

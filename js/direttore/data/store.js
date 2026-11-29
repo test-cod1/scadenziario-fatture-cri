@@ -47,7 +47,9 @@ export const impegni = {
 
   async get(id) {
     const sb = await sbClient();
-    const { data, error } = await sb.from('impegni_direttore').select('*').eq('id', id).single();
+    // maybeSingle: un impegno eliminato torna null (la scheda dice «non
+    // trovato») invece dell'errore «Cannot coerce the result…».
+    const { data, error } = await sb.from('impegni_direttore').select('*').eq('id', id).maybeSingle();
     if (error) throw error;
     return data;
   },

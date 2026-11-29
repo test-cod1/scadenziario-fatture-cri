@@ -10,15 +10,31 @@ import { procedure as store, cartelle as storeC, avanzamento, elencoRighe, perco
 import { el, esc, toast, confirmDialog, fmtDateTime } from '../../lib/ui.js';
 
 // Gli indirizzi web dentro un testo diventano link; tutto il resto resta
-// testo, protetto.
-function conLink(testo) {
-  return esc(testo).replace(/\bhttps?:\/\/[^\s<]+[^\s<.,;:!?)\]'"]/g,
-    (u) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
+// testo, protetto. Gli indirizzi si cercano sul testo GREZZO e ogni pezzo
+// si protegge a parte: cercandoli dopo esc(), un indirizzo seguito da un
+// apostrofo si portava dietro l'entità («https://x.it/a&#39»).
+export function conLink(testo) {
+  const s = String(testo ?? '');
+  const re = /\bhttps?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]]/g;
+  let out = '', da = 0;
+  for (const m of s.matchAll(re)) {
+    const u = esc(m[0]);
+    out += esc(s.slice(da, m.index)) + `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`;
+    da = m.index + m[0].length;
+  }
+  return out + esc(s.slice(da));
 }
 const paragrafi = (t) => String(t || '').split(/\n{2,}/).map(p => `<p>${conLink(p).replace(/\n/g, '<br>')}</p>`).join('');
 
 export async function renderProcedura(view, id, ctx) {
   let [p, tutte] = await Promise.all([store.get(id), storeC.list()]);
+  // Una procedura eliminata da un collega (o un indirizzo sbagliato): lo si
+  // dice e si rimanda all'elenco, come per una card che non c'è più.
+  if (!p) {
+    view.appendChild(el(`<div class="empty-state"><div class="big">🔎</div><p><b>Procedura non trovata</b></p>
+      <p>Forse è stata eliminata. <a href="#/procedure/elenco">Torna alle procedure</a>.</p></div>`));
+    return;
+  }
   const admin = ctx.ruolo === 'admin';
   const scrive = !ctx.solaLettura;
   const briciole = percorso(tutte, p.cartella_id);
@@ -89,8 +105,15 @@ export async function renderProcedura(view, id, ctx) {
       spunta.addEventListener('click', async () => {
         if (spunta.disabled) return;
         spunta.disabled = true;      // un doppio clic non deve spuntare e togliere
-        try { p = await store.segna(p.id, v.passo, !v.fatto, chi); }
-        catch (e) { spunta.disabled = false; toast('Non è riuscito: ' + e.message, 'err'); return; }
+        try { p = await store.segna(p.id, i, v.passo, !v.fatto, chi); }
+        catch (e) {
+          spunta.disabled = false;
+          toast('Non è riuscito: ' + e.message, 'err');
+          // Le spunte (o il testo) possono essere cambiati nel frattempo:
+          // si rilegge, così la lista mostra com'è davvero.
+          try { const ora = await store.get(p.id); if (ora) { p = ora; disegna(); } } catch { /* resta com'era */ }
+          return;
+        }
         const dopo = avanzamento(p);
         disegna();
         if (!v.fatto && dopo.completa) toast('Procedura completata: tutti i passaggi sono fatti', 'ok');

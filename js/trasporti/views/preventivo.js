@@ -1,10 +1,11 @@
 import { preventivi } from '../data/store.js';
-import { calcola, nuovoInput } from '../calc.js';
+import { calcola, nuovoInput, normalizzaPreventivo, testoDurata } from '../calc.js';
+import { INIZIO_ANNO, dataAmmessa, MSG_DATA } from '../date.js';
 import { CONFIG } from '../config.js';
 import { geocode, route, RoutingError } from '../lib/routing.js';
 import { prezzoRiferimento, paeseDaIso } from '../data/fuel-prices.js';
 import { stampaPreventivo, anteprimaPreventivo } from '../lib/stampa.js';
-import { el, clear, esc, fmtEuro, fmtNum, fmtKm, fmtDate, toast, debounce, confirmDialog, parseEuro } from '../lib/ui.js';
+import { el, clear, esc, fmtEuro, fmtNum, fmtKm, fmtDate, toast, debounce, confirmDialog, parseEuro, todayISO } from '../lib/ui.js';
 import { sorvegliaUscita, armaGuardiaIndietro } from '../../lib/uscita.js';
 import { CAMPO_DECIMALE, testoDecimale, testoDecimaleOVuoto, leggiDecimaleO0 } from '../../lib/importi.js';
 
@@ -28,24 +29,15 @@ export async function renderPreventivo(view, id, ctx) {
   // ---- carica o crea ----
   let prev;
   if (id) {
-    prev = await preventivi.get(id);
+    // Come in formazione e assistenze: se la lettura fallisce la pagina dice
+    // perché, invece di restare vuota con l'errore solo in console. get()
+    // restituisce null se la riga non c'è (maybeSingle, vedi store.js).
+    try { prev = await preventivi.get(id); }
+    catch (e) { view.appendChild(el(`<div class="empty-state"><div class="big">⚠️</div><p>Preventivo non trovato: ${esc(e.message || String(e))}</p></div>`)); return; }
     if (!prev) { view.appendChild(el('<div class="empty-state"><div class="big">❓</div><p>Preventivo non trovato.</p></div>')); return; }
-    const rawInput = prev.input || {};
-    prev.input = { ...nuovoInput(imp), ...rawInput };
-    // Compatibilità con preventivi salvati prima degli interruttori Pasti/Pernottamento/
-    // Sanitari: se il flag non esisteva ancora, la sezione era sempre attiva -> resta attiva.
-    if (rawInput.pastiOn === undefined) prev.input.pastiOn = true;
-    if (rawInput.pernottamentoOn === undefined) prev.input.pernottamentoOn = true;
-    // "Sanitari" nasce dalla vecchia sezione "Medico al seguito": il suo interruttore
-    // era prima memorizzato in medicoOn. Se assente, eredita da lì (o resta attivo se
-    // il preventivo è ancora più vecchio, precedente a qualunque interruttore).
-    if (rawInput.sanitariOn === undefined) prev.input.sanitariOn = rawInput.medicoOn !== undefined ? rawInput.medicoOn : true;
-    // Il ruolo Medico era l'unico esistente prima dei due ruoli separati: resta incluso
-    // di default per i preventivi vecchi. L'Infermiere è un ruolo nuovo, assente prima.
-    if (rawInput.medicoOn === undefined) prev.input.medicoOn = true;
-    if (rawInput.infermiereOn === undefined) prev.input.infermiereOn = false;
-    if (rawInput.materialeOn === undefined) prev.input.materialeOn = true;
-    prev.tappe = prev.tappe || [];
+    // Compatibilità con i preventivi salvati prima degli interruttori: la
+    // stessa che applica l'elenco prima di stampa e Word (vedi calc.js).
+    prev = normalizzaPreventivo(prev, imp);
     prev.partenza = prev.input.partenza || defaultPartenza();
   } else {
     prev = {
@@ -62,6 +54,10 @@ export async function renderPreventivo(view, id, ctx) {
   // Dati del destinatario e del documento: come la partenza e i flag qui
   // sotto, vivono dentro `input` per non aggiungere colonne alla tabella.
   const documento = { ...(prev.input?._documento || {}) };
+  // Un preventivo nuovo porta la data di oggi, come in formazione e
+  // assistenze. Su uno già salvato senza data il campo resta vuoto: il
+  // documento usa la data di creazione, e riaprirlo non deve spostarla.
+  if (!id && !documento.data_documento) documento.data_documento = todayISO();
   // I flag UI e la partenza vivono dentro input (jsonb) per persistere senza colonne dedicate.
   let prezzoAuto = prev.input._prezzoAuto !== false; // di default il prezzo segue il Paese
   let pedaggioAuto = prev.input._pedaggioAuto !== false; // stima pedaggi estero attiva finché non la modifichi a mano
@@ -225,7 +221,8 @@ export async function renderPreventivo(view, id, ctx) {
       <div class="field"><label>Numero di protocollo</label>
         <input type="text" id="doc-protocollo" value="${esc(documento.protocollo || '')}" placeholder="lascia vuoto se non serve"></div>
       <div class="field"><label>Data del documento</label>
-        <input type="date" id="doc-data" value="${esc(documento.data_documento || '')}"></div>
+        <input type="date" id="doc-data" min="${INIZIO_ANNO}" value="${esc(documento.data_documento || '')}">
+        <div class="hint">Se vuota, vale la data di creazione.</div></div>
     </div>
     <div class="field" style="max-width:260px"><label>Data del servizio</label>
       <input type="date" id="data-servizio" value="${esc(prev.data_servizio || '')}">
@@ -240,9 +237,17 @@ export async function renderPreventivo(view, id, ctx) {
   cDest.querySelector('#cliente').addEventListener('input', e => { prev.cliente = e.target.value; });
   cDest.querySelector('#data-servizio').addEventListener('change', e => { prev.data_servizio = e.target.value || null; });
   for (const [sel, chiave] of [['#doc-cf', 'cf'], ['#doc-indirizzo', 'indirizzo'], ['#doc-referente', 'referente'],
-    ['#doc-protocollo', 'protocollo'], ['#doc-data', 'data_documento']]) {
+    ['#doc-protocollo', 'protocollo']]) {
     cDest.querySelector(sel).addEventListener('input', e => { documento[chiave] = e.target.value; });
   }
+  // La data del documento sta fuori dal ciclo perché una data troppo
+  // indietro va rifiutata (come in formazione e assistenze): il campo torna
+  // al valore di prima invece di registrare l'anno sbagliato.
+  const campoDataDoc = cDest.querySelector('#doc-data');
+  campoDataDoc.addEventListener('change', () => {
+    if (!dataAmmessa(campoDataDoc.value)) { toast(MSG_DATA, 'err'); campoDataDoc.value = documento.data_documento || ''; return; }
+    documento.data_documento = campoDataDoc.value;
+  });
 
   // ---------------- BINDINGS ----------------
   const $ = (sel) => view.querySelector(sel);
@@ -322,7 +327,9 @@ export async function renderPreventivo(view, id, ctx) {
     setRuoloAbilitato('infermiere', e.target.checked);
     recalc();
   });
-  $('#add-mat').addEventListener('click', () => { prev.input.materiale.push({ desc: '', importo: 0 }); renderMateriale(); recalc(); });
+  // Un clic su un pulsante non genera input/change: la modifica va segnata a
+  // mano, come già fanno ✕ e i preset della tariffa.
+  $('#add-mat').addEventListener('click', () => { prev.input.materiale.push({ desc: '', importo: 0 }); modificato(); renderMateriale(); recalc(); });
 
   head.querySelector('#btn-save').addEventListener('click', save);
 
@@ -421,9 +428,10 @@ export async function renderPreventivo(view, id, ctx) {
     </div>`);
     itinBody.appendChild(controls);
 
-    controls.querySelector('#add-tappa').addEventListener('click', () => { prev.tappe.push(emptyTappa()); renderItinerario(); });
+    // Clic su pulsanti: niente input/change, la modifica va segnata a mano.
+    controls.querySelector('#add-tappa').addEventListener('click', () => { prev.tappe.push(emptyTappa()); modificato(); renderItinerario(); });
     controls.querySelector('#ar').addEventListener('change', e => { prev.andata_ritorno = e.target.checked; autoCalcolaKm(); });
-    controls.querySelector('#calc-km').addEventListener('click', () => calcolaKm());
+    controls.querySelector('#calc-km').addEventListener('click', () => { modificato(); calcolaKm(); });
     const kmInput = controls.querySelector('#kmTotali');
     kmInput.addEventListener('input', e => {
       prev.input.kmTotali = num(e.target.value); prev.km_auto = false;
@@ -546,8 +554,7 @@ export async function renderPreventivo(view, id, ctx) {
       prev.input.kmTotali = Math.round(r.distanceKm);
       prev.km_auto = true;
       view.querySelector('#kmTotali').value = testoDecimale(prev.input.kmTotali);
-      const h = Math.floor(r.durationMin / 60), m = Math.round(r.durationMin % 60);
-      view.querySelector('#km-hint').innerHTML = `✅ ${fmtKm(prev.input.kmTotali)} · durata stimata ${h}h ${m}m ${prev.andata_ritorno ? '(a/r)' : '(sola andata)'}`;
+      view.querySelector('#km-hint').innerHTML = `✅ ${fmtKm(prev.input.kmTotali)} · durata stimata ${testoDurata(r.durationMin)} ${prev.andata_ritorno ? '(a/r)' : '(sola andata)'}`;
       if (prev.input.estero && pedaggioAuto) refillPedaggio();
       if (medicoOreAuto) refillMedicoOre(r.durationMin);
       recalc();
@@ -599,15 +606,15 @@ export async function renderPreventivo(view, id, ctx) {
       ${line('Pasti', r.pasti)}
       ${r.pernottamento > 0 ? line('Pernottamento', r.pernottamento) : ''}
       ${r.pedaggi > 0 ? line('Pedaggi/vignette', r.pedaggi) : ''}
-      ${r.medico > 0 ? line(prev.input.medicoOre ? `Medico (${fmtNum(prev.input.medicoOre,1)}h × ${fmtEuro(prev.input.medicoOraria)}/h)` : 'Medico', r.medico) : ''}
-      ${r.infermiere > 0 ? line(prev.input.medicoOre ? `Infermiere (${fmtNum(prev.input.medicoOre,1)}h × ${fmtEuro(prev.input.infermiereOraria)}/h)` : 'Infermiere', r.infermiere) : ''}
+      ${r.medico > 0 ? line(medicoTotAuto && prev.input.medicoOre ? `Medico (${fmtNum(prev.input.medicoOre,1)}h × ${fmtEuro(prev.input.medicoOraria)}/h)` : 'Medico', r.medico) : ''}
+      ${r.infermiere > 0 ? line(infermiereTotAuto && prev.input.medicoOre ? `Infermiere (${fmtNum(prev.input.medicoOre,1)}h × ${fmtEuro(prev.input.infermiereOraria)}/h)` : 'Infermiere', r.infermiere) : ''}
       ${r.materiale > 0 ? line('Materiale', r.materiale) : ''}
     </div></div>`);
     summaryCol.appendChild(bd);
 
     const box = el(`<div class="tot-box">
       <div class="row"><div><div class="k">Spesa reale</div><div class="mini">costo vivo del viaggio</div></div><div class="v money">${fmtEuro(r.spesaReale)}</div></div>
-      <div class="row"><div><div class="k">Addebito (km×tariffa)</div><div class="mini">${fmtKm(prev.input.kmTotali)} × ${fmtEuro(prev.input.tariffaKm)} + rimborsi</div></div><div class="v money">${fmtEuro(r.addebitoKm)}</div></div>
+      <div class="row"><div><div class="k">Addebito (km×tariffa)</div><div class="mini">${fmtKm(prev.input.kmTotali)} × ${fmtEuro(prev.input.tariffaKm)}</div></div><div class="v money">${fmtEuro(r.addebitoKm)}</div></div>
       <div class="row addebito"><div><div class="k">Totale</div><div class="mini">tariffa + voci attive</div></div><div class="v money">${fmtEuro(r.addebito)}</div></div>
       <div class="row margine"><div><div class="k">Margine</div><div class="mini">${r.margineperc!=null?fmtNum(r.margineperc,0)+'%':''}${r.tariffaEffettiva?` · ${fmtEuro(r.tariffaEffettiva)}/km eff.`:''}</div></div><div class="v money ${r.margine>=0?'pos':'neg'}">${fmtEuro(r.margine)}</div></div>
     </div>`);

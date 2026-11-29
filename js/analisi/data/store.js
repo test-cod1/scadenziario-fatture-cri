@@ -60,8 +60,18 @@ export const centri = {
       if (error) throw error;
       return data;
     }
-    const { data, error } = await sb.from('centri_costo').update(riga).eq('id', rec.id).select().single();
+    // `updated_at` della riga aperta: se nel frattempo l'ha cambiata un
+    // collega, l'aggiornamento non trova nulla e si avvisa invece di
+    // sovrascrivere (come in Direttore, Scadenze e Procedure).
+    let q = sb.from('centri_costo').update(riga).eq('id', rec.id);
+    if (rec.updated_at) q = q.eq('updated_at', rec.updated_at);
+    const { data, error } = await q.select().maybeSingle();
     if (error) throw error;
+    if (!data) {
+      const e = new Error('L’attività è stata modificata o eliminata da un altro utente: ricarica la pagina.');
+      e.conflitto = true;
+      throw e;
+    }
     return data;
   },
 
@@ -153,8 +163,17 @@ export const movimenti = {
       return data;
     }
     riga.updated_at = nowISO();
-    const { data, error } = await sb.from('movimenti_analisi').update(riga).eq('id', rec.id).select().single();
+    // Stessa guardia dei centri: un movimento cambiato o eliminato da un
+    // collega mentre la scheda era aperta non si sovrascrive in silenzio.
+    let q = sb.from('movimenti_analisi').update(riga).eq('id', rec.id);
+    if (rec.updated_at) q = q.eq('updated_at', rec.updated_at);
+    const { data, error } = await q.select().maybeSingle();
     if (error) throw error;
+    if (!data) {
+      const e = new Error('Il movimento è stato modificato o eliminato da un altro utente: ricarica la pagina.');
+      e.conflitto = true;
+      throw e;
+    }
     return data;
   },
 

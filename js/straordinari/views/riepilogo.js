@@ -79,7 +79,7 @@ export async function renderRiepilogo(view, ctx) {
       <tbody></tbody>
       <tfoot><tr><th class="nome">Totale giornata</th>
         ${giorni.map(g => `<td class="${g.festivo ? 'fest' : ''} tot">${perGiorno[g.iso] ? numero(perGiorno[g.iso]) : ''}</td>`).join('')}
-        <td class="tot">${numero(t.positive)}</td><td class="tot">${numero(t.recuperi)}</td>
+        <td class="tot">${numero(t.positive)}</td><td class="tot">${numero(-t.recuperi)}</td>
         <td class="tot saldo">${numero(t.saldo)}</td></tr></tfoot>
     </table></div></div>`);
     const tbody = tabella.querySelector('tbody');
@@ -89,7 +89,7 @@ export async function renderRiepilogo(view, ctx) {
         <th class="nome" title="${esc(r.nome)}">${esc(r.nome)}</th>
         ${giorni.map(g => cellaGiorno(r, g)).join('')}
         <td class="tot">${r.positive ? numero(r.positive) : ''}</td>
-        <td class="tot">${r.recuperi ? numero(r.recuperi) : ''}</td>
+        <td class="tot">${r.recuperi ? numero(-r.recuperi) : ''}</td>
         <td class="tot saldo">${r.righe ? numero(r.saldo) : ''}</td>
       </tr>`);
       // Ogni cella piena apre il dettaglio della giornata: è la domanda che

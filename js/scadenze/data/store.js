@@ -68,7 +68,9 @@ export const scadenze = {
 
   async get(id) {
     const sb = await sbClient();
-    const { data, error } = await sb.from('scadenze').select('*').eq('id', id).single();
+    // maybeSingle: una scadenza eliminata (o un indirizzo sbagliato) torna
+    // null e la scheda dice «non trovata», invece di un errore tecnico.
+    const { data, error } = await sb.from('scadenze').select('*').eq('id', id).maybeSingle();
     if (error) throw error;
     return data;
   },
@@ -95,15 +97,17 @@ export const scadenze = {
   },
 
   // Segna fatta (o da fare). Per una ricorrente segnata fatta nasce anche
-  // la successiva; ritorna { aggiornata, nuova } così l'elenco si aggiorna
-  // e il pulsante "Annulla" sa cosa togliere.
+  // la successiva; ritorna { aggiornata, nuova, creata } così l'elenco si
+  // aggiorna e il pulsante "Annulla" sa cosa togliere: `creata` è vero solo
+  // se la successiva è nata in questa chiamata. Una già esistente e riusata
+  // può essere stata modificata da un collega: l'Annulla non la cancella.
   async segna(s, fatta) {
     const sb = await sbClient();
     const { data: aggiornata, error } = await sb.from('scadenze')
       .update({ fatta, fatta_il: fatta ? nowISO() : null, updated_at: nowISO() })
       .eq('id', s.id).select().single();
     if (error) throw error;
-    let nuova = null;
+    let nuova = null, creata = false;
     if (fatta) {
       // Una mensile partita dal 31 e passata da febbraio vale il 28: la
       // successiva deve tornare al 31, non restare al 28 per sempre. Il giorno
@@ -118,10 +122,11 @@ export const scadenze = {
           const { data, error: e2 } = await sb.from('scadenze').insert(riga(prossima)).select().single();
           if (e2) throw e2;
           nuova = data;
+          creata = true;
         }
       }
     }
-    return { aggiornata, nuova };
+    return { aggiornata, nuova, creata };
   },
 
   async remove(id) {

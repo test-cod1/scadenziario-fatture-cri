@@ -36,9 +36,12 @@ export const preventivi = {
     }
     return tutti;
   },
+  // maybeSingle e non single: un preventivo che non c'è (cancellato, link
+  // vecchio) restituisce null invece di un errore, e l'editor mostra
+  // «Preventivo non trovato» come formazione e assistenze.
   async get(id) {
     const sb = await sbClient();
-    const { data, error } = await sb.from('preventivi').select('*').eq('id', id).single();
+    const { data, error } = await sb.from('preventivi').select('*').eq('id', id).maybeSingle();
     if (error) throw error; return data;
   },
   // `rec.updated_at` è la versione da cui si è partiti, non quella da

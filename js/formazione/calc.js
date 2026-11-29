@@ -181,14 +181,6 @@ export function calcola(prev) {
   // che si veda da dove arriva.
   const trasferta = prev.sede_tipo === 'cliente' ? centesimi(Math.max(0, Number(prev.trasferta) || 0)) : 0;
 
-  const totaleLordo = centesimi(totaleCorsi + trasferta);
-  const sconti = calcolaSconti(prev, totaleLordo);
-  const sconto = centesimi(sconti.reduce((s, x) => s + x.importo, 0));
-  const imponibile = centesimi(totaleLordo - sconto);
-
-  const conIva = prev.regime_iva === 'soggetto';
-  const iva = conIva ? centesimi(imponibile * ALIQUOTA_IVA / 100) : 0;
-
   // I corsi col numero di discenti ancora da definire (27/09/2026). Nel
   // totale valgono zero, e fin qui era giusto; ma il documento stampava
   // quel totale come se fosse l'importo complessivo: BLSD "da definire" più
@@ -197,13 +189,26 @@ export function calcola(prev) {
   // "0,00 € (euro zero/00)". Il conteggio serve al documento per scrivere
   // un totale PARZIALE, dichiarato come tale, o per non scriverne nessuno.
   const daDefinire = righe.filter(r => !r.discenti).length;
+  // Nessun corso ha ancora un numero di discenti: di totale non ce n'è.
+  const senzaTotale = righe.length > 0 && daDefinire === righe.length;
+
+  const totaleLordo = centesimi(totaleCorsi + trasferta);
+  // Senza totale gli sconti non si applicano: il documento stampa la
+  // trasferta piena e dice a parole che lo sconto «si applicherà» quando i
+  // discenti saranno noti. Applicarlo qui alla sola trasferta salvava un
+  // totale scontato che il documento non riporta (revisione 29/11/2026).
+  const sconti = senzaTotale ? [] : calcolaSconti(prev, totaleLordo);
+  const sconto = centesimi(sconti.reduce((s, x) => s + x.importo, 0));
+  const imponibile = centesimi(totaleLordo - sconto);
+
+  const conIva = prev.regime_iva === 'soggetto';
+  const iva = conIva ? centesimi(imponibile * ALIQUOTA_IVA / 100) : 0;
 
   return {
     righe, totaleCorsi, trasferta, totaleLordo, sconti, sconto,
     imponibile, conIva, iva,
     daDefinire,
-    // Nessun corso ha ancora un numero di discenti: di totale non ce n'è.
-    senzaTotale: righe.length > 0 && daDefinire === righe.length,
+    senzaTotale,
     totale: centesimi(imponibile + iva),
     discenti: righe.reduce((s, r) => s + r.discenti, 0),
     risparmio: centesimi(righe.reduce((s, r) => s + r.risparmio, 0)),

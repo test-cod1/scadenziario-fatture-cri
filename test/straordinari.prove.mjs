@@ -11,12 +11,28 @@ prova('la durata di un turno, mezzanotte compresa', () => {
   uguale(s.durataOre('09:00', '13:30'), 4.5);
   uguale(s.durataOre('22:00', '02:00'), 4, 'un rientro notturno non dura meno di zero');
   uguale(s.durataOre('', '13:00'), null, 'un orario incompleto non vale zero ore: non si sa quante siano');
+  uguale(s.durataOre('09:00', '09:00'), 0, 'inizio e fine uguali: zero ore come nelle assistenze, non 24');
 });
 
 prova('le ore si scrivono come vengono e si capiscono lo stesso', () => {
   uguale(s.parseOre('2,5'), 2.5);
   uguale(s.parseOre('2.5'), 2.5);
   uguale(s.parseOre('2'), 2);
+  uguale(s.parseOre('7:30'), 7.5);
+  uguale(s.parseOre('7:59'), 7 + 59 / 60);
+  uguale(s.parseOre('7:75'), null, 'minuti oltre 59: non è un orario, non 8,25 h');
+  uguale(s.parseOre('7:60'), null);
+});
+
+prova('un elenco di causali vuoto resta vuoto; senza chiave arrivano quelle di partenza', () => {
+  uguale(s.mergeImpostazioni({ causali: [] }).causali, [], 'la pagina promette «il campo resterà libero»');
+  uguale(s.mergeImpostazioni({ causali: ['  ', ''] }).causali, [], 'righe vuote scartate, elenco vuoto rispettato');
+  uguale(s.mergeImpostazioni({ causali: [' Formazione '] }).causali, ['Formazione']);
+  uguale(s.mergeImpostazioni({}).causali, s.IMPOSTAZIONI_DEFAULT.causali, 'mai salvate: elenco di partenza');
+  uguale(s.mergeImpostazioni(null).causali, s.IMPOSTAZIONI_DEFAULT.causali);
+  const d = s.mergeImpostazioni(null);
+  d.causali.push('x');
+  uguale(s.IMPOSTAZIONI_DEFAULT.causali.includes('x'), false, 'copia, non il riferimento all\'elenco di partenza');
 });
 
 prova('i recuperi contano col segno meno, gli straordinari col più', () => {

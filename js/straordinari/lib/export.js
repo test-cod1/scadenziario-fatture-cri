@@ -101,7 +101,7 @@ export function stampaRiepilogo(riepilogo, perGiorno, mese, { righe = [] } = {})
   <table>
     <thead><tr><th class="nome">Dipendente</th>${intestazione}<th class="tot">Str.</th><th class="tot">Rec.</th><th class="tot">Saldo</th></tr></thead>
     <tbody>${corpo || `<tr><td colspan="${giorni.length + 4}">Nessuno straordinario registrato in questo mese.</td></tr>`}</tbody>
-    <tfoot><tr><th class="nome">Totale giornata</th>${piede}<td class="tot">${numero(t.positive)}</td><td class="tot">${numero(t.recuperi)}</td><td class="tot saldo">${numero(t.saldo)}</td></tr></tfoot>
+    <tfoot><tr><th class="nome">Totale giornata</th>${piede}<td class="tot">${numero(t.positive)}</td><td class="tot">${t.recuperi ? '−' : ''}${numero(t.recuperi)}</td><td class="tot saldo">${numero(t.saldo)}</td></tr></tfoot>
   </table>
   <div class="firme"><div>Il responsabile della Sala Operativa</div><div>Ufficio personale</div></div>
   </body></html>`);
@@ -144,8 +144,8 @@ export function stampaElenco(righe, mese, sottotitolo = '') {
   <div class="sub">Croce Rossa Italiana — Comitato di Genova · Sala Operativa${sottotitolo ? ' · ' + esc(sottotitolo) : ''}</div>
   <table>
     <thead><tr><th>Data</th><th>Dipendente</th><th>Orario</th><th class="num">Ore</th><th>Tipo</th><th>Causale</th></tr></thead>
-    <tbody>${corpo || '<tr><td colspan="8">Nessuna riga.</td></tr>'}</tbody>
-    <tfoot><tr><td colspan="3">Totale (${righe.length} righe)</td><td class="num">${numero(t.saldo)}</td><td colspan="4">straordinari ${numero(t.positive)} · recuperi ${numero(t.recuperi)}</td></tr></tfoot>
+    <tbody>${corpo || '<tr><td colspan="6">Nessuna riga.</td></tr>'}</tbody>
+    <tfoot><tr><td colspan="3">Totale (${righe.length} righe)</td><td class="num">${numero(t.saldo)}</td><td colspan="2">straordinari ${numero(t.positive)} · recuperi ${numero(t.recuperi)}</td></tr></tfoot>
   </table>
   </body></html>`);
   w.document.close();
@@ -153,9 +153,11 @@ export function stampaElenco(righe, mese, sottotitolo = '') {
   w.print();
 }
 
+// Il meno tipografico «−», come a schermo (views/riepilogo.js): i recuperi
+// si scrivono col meno ovunque, e con lo stesso segno.
 function numero(n) {
   const v = Number(n) || 0;
-  return v.toLocaleString('it-IT', { maximumFractionDigits: 2 });
+  return (v < 0 ? '−' : '') + Math.abs(v).toLocaleString('it-IT', { maximumFractionDigits: 2 });
 }
 function nomeDow(dow) {
   return ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'][dow] || '';

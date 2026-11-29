@@ -114,6 +114,11 @@ details.card>summary::-webkit-details-marker{display:none}
 details.card>summary:hover{background:var(--bg)}
 details.card .archivio-freccia{transition:transform .15s cubic-bezier(.2,0,.2,1);color:var(--ink-soft)}
 details.card[open]>summary .archivio-freccia{transform:rotate(90deg)}
+/* Schede richiudibili dell'editor dei trasporti: la freccia è un «▾», quindi
+   chiusa punta a destra e aperta torna verso il basso. */
+details.card .chev{display:inline-block;transition:transform .15s cubic-bezier(.2,0,.2,1);color:var(--ink-soft);transform:rotate(-90deg)}
+details.card[open]>summary .chev{transform:none}
+@media (prefers-reduced-motion:reduce){details.card .archivio-freccia,details.card .chev{transition:none}}
 .stat.accent{border-left:4px solid var(--cri-red)}
 .stat.warn{border-left:4px solid var(--warn)}
 .stat.ok{border-left:4px solid var(--ok)}

@@ -57,6 +57,7 @@ export function apriSchedaCentro(rec) {
     foot.querySelector('[data-ok]').addEventListener('click', async () => {
       const da = {
         id: rec?.id,
+        updated_at: rec?.updated_at,   // per la guardia contro le modifiche concorrenti
         nome: body.querySelector('#cc-nome').value,
         descrizione: body.querySelector('#cc-desc').value,
         inizio: body.querySelector('#cc-inizio').value,

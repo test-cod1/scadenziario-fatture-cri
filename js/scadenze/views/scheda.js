@@ -27,9 +27,21 @@ export async function renderScheda(view, id, ctx, dataIniziale) {
       <p>Puoi consultare le scadenze ma non aggiungerne. <a href="#/scadenze/elenco">Torna all’elenco</a>.</p></div>`));
     return;
   }
-  let rec = nuova ? { ...BOZZA } : await store.get(id);
-  // Arrivando da un giorno del calendario, la data è già scritta.
-  if (nuova && /^\d{4}-\d{2}-\d{2}$/.test(String(dataIniziale || ''))) rec.data_scadenza = dataIniziale;
+  // Arrivando da un giorno del calendario la data è già scritta, e salvando
+  // si torna al calendario di quel mese (come nel Direttore): chi aggiunge
+  // dal calendario vuole rivedere il mese con dentro la cosa appena scritta.
+  const daCalendario = nuova && /^\d{4}-\d{2}-\d{2}$/.test(String(dataIniziale || '')) && !Number.isNaN(Date.parse(dataIniziale));
+  const BOZZA_QUI = daCalendario ? { ...BOZZA, data_scadenza: dataIniziale } : BOZZA;
+  const ritorno = daCalendario ? `#/scadenze/calendario/${dataIniziale.slice(0, 7)}` : '#/scadenze/elenco';
+  let rec = nuova ? { ...BOZZA_QUI } : await store.get(id);
+  // Una scadenza eliminata da un collega (o un indirizzo sbagliato): lo si
+  // dice e si rimanda all'elenco, invece di un errore tecnico.
+  if (!rec) {
+    view.appendChild(el(`<div class="empty-state"><div class="big">🔎</div>
+      <p><b>Scadenza non trovata</b></p>
+      <p>Può essere stata eliminata da un collega. <a href="#/scadenze/elenco">Torna all’elenco</a>.</p></div>`));
+    return;
+  }
   // I suggerimenti di categoria: quelle già usate prima, poi le classiche.
   let usate = [];
   try { usate = [...new Set((await store.list()).map(s => s.categoria).filter(Boolean))]; } catch { /* solo suggerimenti */ }
@@ -42,7 +54,7 @@ export async function renderScheda(view, id, ctx, dataIniziale) {
       <div><h1>${nuova ? 'Nuova scadenza' : 'Scadenza'}</h1>
         <p>${nuova ? 'Che cosa scade e quando: il resto è facoltativo.' : esc(rec.titolo)}</p></div>
       <div class="actions">
-        <a class="btn" href="#/scadenze/elenco">← Elenco</a>
+        <a class="btn" href="${esc(ritorno)}">${daCalendario ? '← Calendario' : '← Elenco'}</a>
         ${nuova ? '<button class="btn" data-salva-nuova title="Salva e prepara subito un\'altra scadenza">💾 Salva e nuova</button>' : ''}
         <button class="btn primary" data-salva data-scrive>💾 Salva</button>
       </div>
@@ -158,8 +170,10 @@ export async function renderScheda(view, id, ctx, dataIniziale) {
     } catch (e) { toast('Salvataggio non riuscito: ' + e.message, 'err'); return; }
     finally { salvando = false; }
     sporco = false;
-    if (poiNuova) { rec = { ...BOZZA, categoria: da.categoria }; riempi(); campi.titolo.focus(); return; }
-    ctx.go('#/scadenze/elenco');
+    // La data del giorno di calendario resta: da una casella si annotano
+    // spesso due o tre scadenze per lo stesso giorno, una dopo l'altra.
+    if (poiNuova) { rec = { ...BOZZA_QUI, categoria: da.categoria }; riempi(); campi.titolo.focus(); return; }
+    ctx.go(ritorno);
   }
 
   $('[data-salva]').addEventListener('click', () => salva(false));

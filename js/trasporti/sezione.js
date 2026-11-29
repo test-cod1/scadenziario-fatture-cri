@@ -12,26 +12,46 @@ import { renderDashboard } from './views/dashboard.js';
 import { renderPreventivo } from './views/preventivo.js';
 import { renderImpostazioni } from './views/impostazioni.js';
 
-// Le impostazioni restano in memoria per tutta la sessione: sono un'unica
-// riga che cambia di rado, e ricaricarla ad ogni cambio di pagina della
-// sezione aggiungeva un viaggio al database per nulla.
+// Le impostazioni si tengono in memoria per non rileggerle a ogni cambio di
+// pagina, ma non per sempre (come in formazione, assistenze e straordinari):
+// chi lavora con la scheda aperta continuerebbe a preventivare con tariffa,
+// consumi e prezzi vecchi anche ore dopo che un collega li ha cambiati.
+// Cinque minuti evitano la lettura a ogni clic senza farle invecchiare.
+const DURATA_CACHE = 5 * 60 * 1000;
 let _imp = null;
+let _impLetteAlle = 0;
 
-async function caricaImpostazioni() {
-  const imp = await impostazioni.get();
-  // Prezzo Italia aggiornato dai dati ufficiali MISE: se la fonte non
-  // risponde entro pochi secondi si procede con i valori di riferimento
-  // salvati, senza bloccare l'apertura della sezione.
+// La media MISE del prezzo italiano cambia una volta al giorno: si tiene più
+// a lungo delle impostazioni, così rileggere queste ultime ogni cinque
+// minuti non aggiunge ogni volta fino a 4 secondi di attesa della fonte.
+const DURATA_PREZZO_LIVE = 6 * 60 * 60 * 1000;
+let _live = null;
+let _liveLettoAlle = 0;
+
+async function prezzoItaliaLive() {
+  if (_live && Date.now() - _liveLettoAlle < DURATA_PREZZO_LIVE) return _live;
+  // Se la fonte non risponde entro pochi secondi si procede con i valori di
+  // riferimento salvati (o con l'ultima media letta), senza bloccare
+  // l'apertura della sezione.
   const live = await Promise.race([
     fetchPrezzoItaliaLive().catch(() => null),
     new Promise(res => setTimeout(() => res(null), 4000)),
   ]);
+  if (live) { _live = live; _liveLettoAlle = Date.now(); }
+  return live || _live;
+}
+
+async function caricaImpostazioni() {
+  const imp = await impostazioni.get();
+  // Prezzo Italia aggiornato dai dati ufficiali MISE.
+  const live = await prezzoItaliaLive();
   imp._prezzoItaliaLiveAl = applicaPrezzoItaliaLive(imp, live) ? live.aggiornatoAl : null;
+  _impLetteAlle = Date.now();
   return imp;
 }
 
 export async function renderTrasporti(view, ctx, sub, param) {
-  if (!_imp) _imp = await caricaImpostazioni();
+  if (!_imp || Date.now() - _impLetteAlle > DURATA_CACHE) _imp = await caricaImpostazioni();
 
   const ctxT = {
     user: ctx.user,

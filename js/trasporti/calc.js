@@ -91,6 +91,42 @@ export function nuovoInput(imp = DEFAULT_IMPOSTAZIONI) {
   };
 }
 
+// ---- Compatibilità con i preventivi salvati prima degli interruttori -----
+// Serve all'editor E all'elenco (stampa e Word dalla riga): prima stava solo
+// nell'editor, e dal pulsante 🖨️/📄 dell'elenco un preventivo vecchio usciva
+// con pasti, pernottamento, sanitari e materiale a zero, perché il documento
+// ricalcola il totale e senza il flag la sezione risultava spenta.
+export function normalizzaInput(rawInput, imp = DEFAULT_IMPOSTAZIONI) {
+  const raw = rawInput || {};
+  const input = { ...nuovoInput(imp), ...raw };
+  // Se il flag non esisteva ancora, la sezione era sempre attiva -> resta attiva.
+  if (raw.pastiOn === undefined) input.pastiOn = true;
+  if (raw.pernottamentoOn === undefined) input.pernottamentoOn = true;
+  // "Sanitari" nasce dalla vecchia sezione "Medico al seguito": il suo interruttore
+  // era prima memorizzato in medicoOn. Se assente, eredita da lì (o resta attivo se
+  // il preventivo è ancora più vecchio, precedente a qualunque interruttore).
+  if (raw.sanitariOn === undefined) input.sanitariOn = raw.medicoOn !== undefined ? raw.medicoOn : true;
+  // Il ruolo Medico era l'unico esistente prima dei due ruoli separati: resta incluso
+  // di default per i preventivi vecchi. L'Infermiere è un ruolo nuovo, assente prima.
+  if (raw.medicoOn === undefined) input.medicoOn = true;
+  if (raw.infermiereOn === undefined) input.infermiereOn = false;
+  if (raw.materialeOn === undefined) input.materialeOn = true;
+  return input;
+}
+
+// Il preventivo letto dal database, pronto per l'editor o per il documento.
+// Restituisce una copia: il record dell'elenco resta quello letto.
+export function normalizzaPreventivo(prev, imp = DEFAULT_IMPOSTAZIONI) {
+  return { ...prev, input: normalizzaInput(prev?.input, imp), tappe: prev?.tappe || [] };
+}
+
+// Durata del percorso in "Xh Ym". Si arrotondano prima i minuti totali:
+// 59,6 minuti con Math.round(durata % 60) davano "0h 60m".
+export function testoDurata(durataMin) {
+  const tot = Math.max(0, Math.round(Number(durataMin) || 0));
+  return `${Math.floor(tot / 60)}h ${tot % 60}m`;
+}
+
 // Nessuna voce del preventivo ha senso negativa (km, persone, notti, importi...):
 // un valore negativo incollato o inserito a mano ridurrebbe il totale in modo
 // silenzioso invece di dare un errore, quindi viene clampato a 0.

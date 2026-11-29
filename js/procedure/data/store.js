@@ -53,9 +53,11 @@ export const procedure = {
       .order('titolo', { ascending: true }).order('id', { ascending: true }).range(da, a));
   },
 
+  // maybeSingle: una procedura eliminata torna null (la pagina dice «non
+  // trovata») invece dell'errore «Cannot coerce the result…».
   async get(id) {
     const sb = await sbClient();
-    const { data, error } = await sb.from(PROCEDURE).select('*').eq('id', id).single();
+    const { data, error } = await sb.from(PROCEDURE).select('*').eq('id', id).maybeSingle();
     if (error) throw error;
     return data;
   },
@@ -80,18 +82,10 @@ export const procedure = {
     return data;
   },
 
-  // Spunta (o toglie la spunta a) un passo. Si rilegge la riga prima di
-  // scrivere, così due colleghi che spuntano passi diversi nello stesso
-  // momento non si cancellano a vicenda. updated_at non si tocca: dice
-  // quando è cambiato il testo della procedura, non quando è stata fatta.
-  async segna(id, passo, fatto, chi) {
-    const sb = await sbClient();
-    const attuale = await this.get(id);
-    const altri = (attuale.passi_fatti || []).filter(f => f.passo !== passo);
-    const passi_fatti = fatto ? [...altri, { passo, il: nowISO(), da: chi || null }] : altri;
-    const { data, error } = await sb.from(PROCEDURE).update({ passi_fatti }).eq('id', id).select().single();
-    if (error) throw error;
-    return data;
+  // Spunta (o toglie la spunta a) il passo in posizione `indice`, che deve
+  // avere ancora il testo `passo`. Vedi segnaPasso() qui sotto.
+  async segna(id, indice, passo, fatto, chi) {
+    return segnaPasso(await sbClient(), id, indice, passo, fatto, chi);
   },
 
   // Toglie tutte le spunte: la procedura ricomincia da capo.
@@ -109,6 +103,39 @@ export const procedure = {
     if (!data?.length) throw new Error('Eliminazione non consentita: solo un admin della sezione può eliminare una procedura.');
   },
 };
+
+// La spunta, senza patch al database: si legge la riga, si calcola il nuovo
+// elenco e si scrive SOLO SE passi_fatti è ancora quello letto (confronto
+// sul valore jsonb). Se nel frattempo un collega ha spuntato un altro passo
+// l'aggiornamento non trova la riga: si rilegge e si riprova, qualche volta.
+// Così due spunte nello stesso istante non si perdono. updated_at non si
+// tocca: dice quando è cambiato il testo della procedura, non quando è stata
+// fatta. Esportata (col client passato da fuori) perché la provano i test.
+export async function segnaPasso(sb, id, indice, passo, fatto, chi, tentativi = 5) {
+  const leggi = async () => {
+    const { data, error } = await sb.from(PROCEDURE).select('*').eq('id', id).maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error('La procedura è stata eliminata da un altro utente: ricarica la pagina.');
+    return data;
+  };
+  let attuale = await leggi();
+  for (let t = 0; t < tentativi; t++) {
+    const letti = attuale.passi_fatti || [];
+    const passi_fatti = conSpunta(attuale, indice, passo, fatto, { il: nowISO(), da: chi || null });
+    const { data, error } = await sb.from(PROCEDURE).update({ passi_fatti })
+      .eq('id', id).eq('passi_fatti', JSON.stringify(letti)).select().maybeSingle();
+    if (error) throw error;
+    if (data) return data;
+    // Nessuna riga aggiornata: o un collega ha cambiato le spunte (si
+    // riprova sul valore nuovo), o la riga non è scrivibile (RLS).
+    const dopo = await leggi();
+    if (JSON.stringify(dopo.passi_fatti || []) === JSON.stringify(letti)) {
+      throw new Error('Spunta non consentita: in sola visualizzazione non si possono segnare i passaggi.');
+    }
+    attuale = dopo;
+  }
+  throw new Error('Troppe modifiche contemporanee alle spunte: ricarica la pagina e riprova.');
+}
 
 export const cartelle = {
   async list() {
@@ -169,12 +196,38 @@ export function elencoRighe(t) {
   return String(t || '').split('\n').map(r => r.trim()).filter(Boolean);
 }
 
-// A che punto è la to do list. Una spunta resta legata al testo del passo:
-// se il passo viene riscritto, la spunta vecchia non conta più.
+// La spunta del passo in posizione i (0 = il primo), o null. Una spunta è
+// legata a posizione E testo ({ passo, n }): due passaggi con lo stesso
+// testo si spuntano uno per volta, e se il passo viene riscritto la spunta
+// vecchia non conta più. Le spunte salvate prima (solo { passo }, senza n)
+// valgono ancora, per il primo passo con quel testo.
+export function spuntaDi(passi, fatti, i) {
+  const t = passi[i];
+  if (t === undefined) return null;
+  const esatta = fatti.find(f => f && f.n === i && f.passo === t);
+  if (esatta) return esatta;
+  if (passi.indexOf(t) !== i) return null;
+  return fatti.find(f => f && f.n == null && f.passo === t) || null;
+}
+
+// Il nuovo passi_fatti dopo aver spuntato (o tolto la spunta a) il passo i.
+// `passo` è il testo che la pagina mostrava: se nel frattempo la procedura
+// è stata riscritta e in quella posizione c'è un altro testo, ci si ferma
+// invece di spuntare la cosa sbagliata.
+export function conSpunta(p, i, passo, fatto, { il, da = null } = {}) {
+  const passi = elencoPassi(p?.passi);
+  if (passi[i] !== passo) throw new Error('Il testo della procedura è cambiato: ricarica la pagina.');
+  const fatti = p?.passi_fatti || [];
+  const vecchia = spuntaDi(passi, fatti, i);
+  const altri = fatti.filter(f => f !== vecchia);
+  return fatto ? [...altri, { passo, n: i, il, da }] : altri;
+}
+
+// A che punto è la to do list.
 export function avanzamento(p) {
   const passi = elencoPassi(p?.passi);
-  const fatti = new Map((p?.passi_fatti || []).map(f => [f.passo, f]));
-  const voci = passi.map(t => ({ passo: t, fatto: fatti.get(t) || null }));
+  const fatti = p?.passi_fatti || [];
+  const voci = passi.map((t, i) => ({ passo: t, fatto: spuntaDi(passi, fatti, i) }));
   const n = voci.filter(v => v.fatto).length;
   return { voci, fatti: n, totale: passi.length, completa: passi.length > 0 && n === passi.length };
 }

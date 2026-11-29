@@ -90,10 +90,10 @@ export async function renderImpegni(view, ctx) {
     };
     stats.append(
       card('', 'Da fare', t.aperti, t.aperti ? 'impegni aperti' : 'niente in sospeso'),
-      card(t.scaduti ? 'warn' : 'ok', 'Scaduti', t.scaduti,
+      card(t.scaduti ? 'danger' : 'ok', 'Scaduti', t.scaduti,
         t.scaduti ? 'clicca per vederli' : 'nessuno in ritardo',
         t.scaduti ? () => { mostraSolo(i => !i.fatto && giorniAllaScadenza(i.scadenza) < 0); } : null),
-      card('accent', 'Questa settimana', t.settimana, 'scadono entro 7 giorni',
+      card('warn', 'Questa settimana', t.settimana, 'scadono entro 7 giorni',
         t.settimana ? () => { mostraSolo(i => { const g = giorniAllaScadenza(i.scadenza); return !i.fatto && g !== null && g >= 0 && g <= 7; }); } : null),
       card('', 'Senza scadenza', t.senzaScadenza, 'da datare, se serve'),
     );

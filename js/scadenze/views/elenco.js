@@ -81,9 +81,9 @@ export async function renderElenco(view, ctx) {
     };
     stats.append(
       card('', 'Da fare', t.aperte, t.aperte ? 'scadenze aperte' : 'niente in sospeso'),
-      card(t.scadute ? 'warn' : 'ok', 'Scadute', t.scadute, t.scadute ? 'clicca per vederle' : 'nessuna in ritardo',
+      card(t.scadute ? 'danger' : 'ok', 'Scadute', t.scadute, t.scadute ? 'clicca per vederle' : 'nessuna in ritardo',
         t.scadute ? (s => stato(s) === 'scaduta') : null),
-      card('accent', 'In preavviso', t.preavviso, 'da preparare adesso',
+      card('warn', 'In preavviso', t.preavviso, 'da preparare adesso',
         t.preavviso ? (s => ['oggi', 'preavviso'].includes(stato(s))) : null),
       card('', 'Entro 30 giorni', t.mese, 'nel prossimo mese'),
     );
@@ -154,10 +154,19 @@ export async function renderElenco(view, ctx) {
         onAzione: async () => {
           try {
             const { aggiornata } = await store.segna(esito.aggiornata, false);
-            if (esito.nuova) { await store.remove(esito.nuova.id); elenco = elenco.filter(x => x.id !== esito.nuova.id); }
+            // Si cancella la successiva solo se l'ha creata questa spunta: una
+            // già esistente (fatta → tolta → rifatta) è stata riusata e può
+            // contenere modifiche di un collega.
+            if (esito.nuova && esito.creata) { await store.remove(esito.nuova.id); elenco = elenco.filter(x => x.id !== esito.nuova.id); }
             ricarica([aggiornata]);
             toast('Annullato', 'ok');
-          } catch (e) { toast('Annullamento non riuscito: ' + e.message, 'err'); }
+          } catch (e) {
+            toast('Annullamento non riuscito: ' + e.message, 'err');
+            // Metà dell'annullamento può essere già avvenuta: si rilegge
+            // l'elenco perché lo schermo dica com'è davvero.
+            try { elenco = await store.list(); } catch { /* resta l'elenco di prima */ }
+            ricarica([]);
+          }
         },
       });
     });

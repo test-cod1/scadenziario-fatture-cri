@@ -9,6 +9,7 @@
 import { impostazioni } from '../data/store.js';
 import { IMPOSTAZIONI_DEFAULT } from '../calc.js';
 import { el, clear, esc, toast, confirmDialog } from '../lib/ui.js';
+import { sorvegliaUscita, armaGuardiaIndietro } from '../../lib/uscita.js';
 
 export async function renderImpostazioni(view, ctx) {
   const soloLettura = ctx.ruolo !== 'admin';
@@ -39,6 +40,12 @@ export async function renderImpostazioni(view, ctx) {
   </div>`);
   view.appendChild(wrap);
 
+  // L'elenco si modifica in memoria fino al clic su «Salva», come nelle
+  // impostazioni delle altre sezioni: senza sorveglianza, togliere o
+  // aggiungere causali e cambiare pagina buttava via tutto in silenzio.
+  let sporco = false;
+  const modificato = () => { sporco = true; armaGuardiaIndietro(); };
+
   const elenco = wrap.querySelector('.str-causali');
   function disegnaCausali() {
     clear(elenco);
@@ -51,7 +58,7 @@ export async function renderImpostazioni(view, ctx) {
         <span>${esc(c)}</span>
         ${soloLettura ? '' : '<button class="btn ghost sm" data-x aria-label="Togli questa causale">✕</button>'}
       </div>`);
-      riga.querySelector('[data-x]')?.addEventListener('click', () => { causali.splice(i, 1); disegnaCausali(); });
+      riga.querySelector('[data-x]')?.addEventListener('click', () => { causali.splice(i, 1); modificato(); disegnaCausali(); });
       elenco.appendChild(riga);
     });
   }
@@ -65,6 +72,7 @@ export async function renderImpostazioni(view, ctx) {
       if (causali.some(c => c.toLowerCase() === v.toLowerCase())) { toast('Causale già presente', 'err'); return; }
       causali.push(v);
       campoNuova.value = '';
+      modificato();
       disegnaCausali();
     };
     wrap.querySelector('[data-aggiungi]').addEventListener('click', aggiungi);
@@ -74,6 +82,7 @@ export async function renderImpostazioni(view, ctx) {
       if (!await confirmDialog('Ripristinare l’elenco di causali di partenza? Quelle aggiunte a mano andranno perse.',
         { okLabel: 'Ripristina' })) return;
       causali = [...IMPOSTAZIONI_DEFAULT.causali];
+      modificato();
       disegnaCausali();
     });
 
@@ -81,8 +90,11 @@ export async function renderImpostazioni(view, ctx) {
       const dati = { causali };
       try { await impostazioni.save(dati); }
       catch (e) { toast('Salvataggio non riuscito: ' + e.message, 'err'); return; }
+      sporco = false;
       await ctx.ricarica();
       toast('Impostazioni salvate', 'ok');
     });
+
+    sorvegliaUscita(wrap, () => sporco);
   }
 }
