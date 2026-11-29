@@ -646,4 +646,34 @@ function mostraErrore(view, e) {
   console.error(e);
 }
 
+// Etichette dei moduli. Quasi tutti i campi sono scritti come
+// <div class="field"><label>Testo</label><input id="…"></div>, con l'etichetta
+// sorella del campo e senza `for`: il lettore di schermo non diceva il nome del
+// campo e il clic sull'etichetta non ci portava il cursore. Invece di
+// correggerli uno per uno (sono più di 150, in tutte le sezioni), si collegano
+// qui, appena compaiono nella pagina: un'etichetta senza `for` prende l'id
+// dell'unico campo del suo .field. Se il campo non ha id gliene si dà uno.
+let _etichetta = 0;
+function collegaEtichette(radice) {
+  if (!radice.querySelectorAll) return;
+  const etichette = radice.matches?.('.field > label:not([for])') ? [radice] : radice.querySelectorAll('.field > label:not([for])');
+  for (const lab of etichette) {
+    if (lab.querySelector('input,select,textarea')) continue; // l'etichetta contiene già il campo
+    const campi = lab.parentElement.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]),select,textarea');
+    if (campi.length !== 1) continue;
+    const campo = campi[0];
+    if (!campo.id) campo.id = `campo-auto-${++_etichetta}`;
+    lab.htmlFor = campo.id;
+  }
+  // Pulsanti con la sola icona (✏️, 🗑️, ✕, ✎…) e un title: il title non è un
+  // nome affidabile per i lettori di schermo, quindi diventa anche aria-label.
+  const pulsanti = radice.matches?.('button[title]:not([aria-label])') ? [radice] : radice.querySelectorAll('button[title]:not([aria-label])');
+  for (const b of pulsanti) {
+    if (!/[\p{L}\p{N}]/u.test(b.textContent)) b.setAttribute('aria-label', b.title);
+  }
+}
+new MutationObserver(mutazioni => {
+  for (const m of mutazioni) for (const n of m.addedNodes) if (n.nodeType === 1) collegaEtichette(n);
+}).observe(document.body, { childList: true, subtree: true });
+
 boot();

@@ -1,5 +1,5 @@
 import { fatture, pagamenti, proposte } from '../data/store.js';
-import { el, clear, esc, fmtDate, fmtEuro, giorniDa, debounce, toast, rendiCliccabile, todayISO, sommaGiorniISO, fineMeseISO, parseEuro } from '../lib/ui.js';
+import { el, plurale, clear, esc, fmtDate, fmtEuro, giorniDa, debounce, toast, rendiCliccabile, todayISO, sommaGiorniISO, fineMeseISO, parseEuro } from '../lib/ui.js';
 import { FILTRO_FORNITORE_KEY, leggiFiltroSoggetto, nelSoggetto } from '../lib/filtriReport.js';
 import { CAMPO_DECIMALE } from '../lib/importi.js';
 import { ordinaRighe, prossimoOrdinamento, thOrdinabile, collegaOrdinamento } from '../lib/ordinaTabella.js';
@@ -21,7 +21,7 @@ const apriNuovaNotaCredito = daEditor('apriNuovaNotaCredito');
 const apriPagamentoMultiplo = daEditor('apriPagamentoMultiplo');
 
 const STATO_LABEL = { da_pagare: 'Da pagare', pagata_parziale: 'Pagata parz.', pagata: 'Pagata', stornata: 'Stornata' };
-const STATO_CHIP = { da_pagare: 'warn', pagata_parziale: 'red', pagata: 'ok', stornata: 'info' };
+const STATO_CHIP = { da_pagare: 'warn', pagata_parziale: 'parziale', pagata: 'ok', stornata: 'info' };
 const STATI_CHIUSI = ['pagata', 'stornata']; // niente altro da pagare: il chip non apre più pagamento/proposta
 
 // Il debito con la cooperativa Il Biscione pesa da solo quanto tutto il resto
@@ -554,14 +554,22 @@ function renderStats(node, tutte, onClickTotale, onClickScadute, onClickPagatoMe
   const annoCorrente = oggi.slice(0, 4);
 
   const cards = [
-    { k: conBiscione.totale ? 'DA PAGARE (TOTALE)' : 'DA PAGARE (SENZA BISCIONE)', v: fmtEuro(totaleDovuto), s: `${daPagare.length} fatture`, cls: 'accent', onClick: onClickTotale, titolo: 'Filtra la tabella su queste fatture', interruttore: 'totale' },
-    { k: conBiscione.scaduto ? 'SCADUTO E NON PAGATO' : 'SCADUTO (SENZA BISCIONE)', v: fmtEuro(totaleScaduto), s: `${scadute.length} fatture in ritardo`, cls: totaleScaduto > 0 ? 'warn' : '', onClick: onClickScadute, titolo: 'Filtra la tabella su queste fatture', interruttore: 'scaduto' },
+    { k: conBiscione.totale ? 'DA PAGARE (TOTALE)' : 'DA PAGARE (SENZA BISCIONE)', v: fmtEuro(totaleDovuto), s: plurale(daPagare.length, 'fattura', 'fatture'), cls: 'accent', onClick: onClickTotale, titolo: 'Filtra la tabella su queste fatture', interruttore: 'totale' },
+    { k: conBiscione.scaduto ? 'SCADUTO E NON PAGATO' : 'SCADUTO (SENZA BISCIONE)', v: fmtEuro(totaleScaduto), s: plurale(scadute.length, 'fattura in ritardo', 'fatture in ritardo'), cls: totaleScaduto > 0 ? 'warn' : '', onClick: onClickScadute, titolo: 'Filtra la tabella su queste fatture', interruttore: 'scaduto' },
     { k: 'PAGATO QUESTO MESE', v: fmtEuro(pagatoMese), s: new Date().toLocaleDateString('it-IT', { month: 'long', year: 'numeric' }), cls: 'ok', onClick: onClickPagatoMese, titolo: 'Filtra la tabella sulle fatture pagate questo mese' },
     { k: 'PAGATO QUEST\'ANNO', v: fmtEuro(pagatoAnno), s: annoCorrente, cls: 'ok', onClick: onClickPagatoAnno, titolo: 'Filtra la tabella sulle fatture pagate quest\'anno' },
   ];
   for (const c of cards) {
-    const cardEl = el(`<div class="stat ${c.cls}" ${c.titolo ? `title="${esc(c.titolo)}"` : ''}><div class="k">${esc(c.k)}</div><div class="v">${c.v}</div><div class="s">${esc(String(c.s))}</div></div>`);
-    if (c.onClick) { cardEl.classList.add('stat-clickable'); rendiCliccabile(cardEl, c.onClick); }
+    // Con l'interruttore la parte cliccabile è il corpo della card, non la
+    // card intera: un interruttore dentro un elemento con role="button" è un
+    // controllo dentro un altro controllo, che i lettori di schermo non sanno
+    // annunciare. L'interruttore resta così un fratello del corpo.
+    const corpo = `<div class="k">${esc(c.k)}</div><div class="v">${c.v}</div><div class="s">${esc(String(c.s))}</div>`;
+    const cardEl = el(`<div class="stat ${c.cls}" ${c.titolo ? `title="${esc(c.titolo)}"` : ''}>${c.interruttore ? `<div class="stat-corpo">${corpo}</div>` : corpo}</div>`);
+    if (c.onClick) {
+      cardEl.classList.add('stat-clickable');
+      rendiCliccabile(c.interruttore ? cardEl.querySelector('.stat-corpo') : cardEl, c.onClick);
+    }
     if (c.interruttore) {
       const sw = el(`<label class="interruttore" title="Acceso: il totale comprende Il Biscione. Spento: lo lascia fuori."><input type="checkbox" role="switch" ${conBiscione[c.interruttore] ? 'checked' : ''}><span class="interruttore-pista" aria-hidden="true"></span>Biscione</label>`);
       // Il clic e i tasti sull'interruttore non devono arrivare alla card,
@@ -583,8 +591,8 @@ function renderAlert(node, tutte) {
   const entro7 = nonPagate.filter(f => { const g = giorniDa(f.scadenza); return g >= 0 && g <= 7; });
   if (!scadute.length && !entro7.length) return;
   const parts = [];
-  if (scadute.length) parts.push(`<b>⚠️ ${scadute.length} fattura/e scadute e non pagate</b>`);
-  if (entro7.length) parts.push(`<div style="margin-top:${scadute.length ? '10px' : '0'}"><b>⏰ ${entro7.length} fattura/e in scadenza nei prossimi 7 giorni</b></div>`);
+  if (scadute.length) parts.push(`<b>⚠️ ${plurale(scadute.length, 'fattura scaduta e non pagata', 'fatture scadute e non pagate')}</b>`);
+  if (entro7.length) parts.push(`<div style="margin-top:${scadute.length ? '10px' : '0'}"><b>⏰ ${plurale(entro7.length, 'fattura in scadenza', 'fatture in scadenza')} nei prossimi 7 giorni</b></div>`);
   node.appendChild(el(`<div class="banner ${scadute.length ? 'danger' : 'warn'}"><div>${parts.join('')}</div></div>`));
 }
 

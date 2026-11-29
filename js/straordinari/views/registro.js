@@ -8,7 +8,7 @@
 // ============================================================
 import { straordinari } from '../data/store.js';
 import { TIPI, totali, fmtOre, oreConSegno, tipoDi, etichettaMese, nominativo } from '../calc.js';
-import { el, clear, esc, toast, confirmDialog, selettoreMese, etichettaTipo, fmtGiorno, fmtOrario } from '../lib/ui.js';
+import { el, clear, esc, toast, confirmDialog, selettoreMese, etichettaTipo, fmtGiorno, fmtOrario, rendiCliccabile } from '../lib/ui.js';
 import { exportXLSX, stampaElenco } from '../lib/export.js';
 
 export async function renderRegistro(view, ctx) {
@@ -157,8 +157,13 @@ export async function renderRegistro(view, ctx) {
       </td>
     </tr>`);
 
-    // Riga cliccabile = apre l'editor.
-    tr.addEventListener('click', (e) => {
+    // Riga cliccabile = apre l'editor, anche da tastiera (Tab, poi Invio o
+    // Spazio). Invio e Spazio premuti sul pulsante interno restano suoi: senza
+    // questo filtro arriverebbero alla riga, che li annullerebbe e si aprirebbe.
+    tr.addEventListener('keydown', (e) => {
+      if (e.target !== tr && (e.key === 'Enter' || e.key === ' ')) e.stopImmediatePropagation();
+    });
+    rendiCliccabile(tr, (e) => {
       if (e.target.closest('button')) return;
       ctx.go(`#/straordinari/registrazione/${r.id}`);
     });

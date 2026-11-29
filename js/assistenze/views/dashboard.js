@@ -1,7 +1,7 @@
 import { preventivi } from '../data/store.js';
 import { fmtData } from '../lib/documento.js';
 import { valoreTotale } from '../calc.js';
-import { el, clear, esc, toast, confirmDialog, fmtEuro, todayISO } from '../../lib/ui.js';
+import { el, clear, esc, toast, confirmDialog, fmtEuro, todayISO, rendiCliccabile } from '../../lib/ui.js';
 import { dataAmmessa } from '../date.js';
 // Import statico, non import() al clic: la stampa apre una finestra, e Safari
 // la blocca come popup se prima del window.open c'è un'attesa (27/09/2026).
@@ -125,7 +125,14 @@ export async function renderDashboard(view, ctx) {
           ${admin ? '<button class="btn ghost sm" data-del title="Elimina">🗑️</button>' : ''}
         </td>
       </tr>`);
-      tr.addEventListener('click', (e) => {
+      // Riga apribile anche da tastiera (Tab, poi Invio o Spazio). Invio e
+      // Spazio premuti su un pulsante o sulla tendina dello stato restano
+      // loro: senza questo filtro arriverebbero alla riga, che li annullerebbe
+      // e si aprirebbe.
+      tr.addEventListener('keydown', (e) => {
+        if (e.target !== tr && (e.key === 'Enter' || e.key === ' ')) e.stopImmediatePropagation();
+      });
+      rendiCliccabile(tr, (e) => {
         if (e.target.closest('button') || e.target.closest('select')) return;
         ctx.go(`#/assistenze/preventivo/${p.id}`);
       });

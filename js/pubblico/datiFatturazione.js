@@ -13,7 +13,11 @@
 import { TIPI, controllaDati, FORMA_TOKEN } from '../lib/datiFatturazione.mjs';
 
 const zona = document.getElementById('modulo');
-const token = decodeURIComponent(location.hash.replace(/^#/, ''));
+// Un link troncato a metà di un «%xx» (es. «#abc%2») fa lanciare URIError a
+// decodeURIComponent: senza il try la pagina resterebbe sullo spinner. Il
+// codice vuoto non passa FORMA_TOKEN e avvia() mostra «Link non valido».
+let token = '';
+try { token = decodeURIComponent(location.hash.replace(/^#/, '')); } catch { token = ''; }
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtData = (iso) => iso ? new Date(String(iso).length === 10 ? iso + 'T00:00:00' : iso)

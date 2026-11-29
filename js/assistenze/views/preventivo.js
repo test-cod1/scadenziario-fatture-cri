@@ -234,7 +234,7 @@ export async function renderPreventivo(view, id, ctx) {
     const zona = cVoci.querySelector('#voci');
     clear(zona);
     // Alle voci del tariffario si aggiungono quelle usate in questo preventivo
-    // che nel frattempo dal tariffario sono state togliate: continuavano a
+    // che nel frattempo dal tariffario sono state tolte: continuavano a
     // contare nel totale e a comparire nel documento, ma dall'editor erano
     // invisibili — non si potevano né correggere né rimuovere.
     const fuoriTariffario = prev.voci.filter(v => !imp.tariffe.some(t => t.id === v.id));

@@ -566,8 +566,8 @@ function collega() {
     if (primo) { primo.scrollIntoView({ block: 'center', behavior: 'smooth' }); primo.querySelector('input')?.focus({ preventScroll: true }); return; }
 
     if (qui === 'gaia' && documenti().some(d => stato.gaia[d.id] === null)) return;
-    // L'invio parte dall'ultimo passaggio prima della fine: la visita
-    // medica, o il test dei riflessi quando c'è.
+    // L'invio parte dall'ultimo passaggio prima della fine (passoDiInvio):
+    // la spiegazione della procedura, che viene dopo la visita medica.
     if (inviaDaQui(qui)) {
       const supporto = documenti().some(d => stato.gaia[d.id] === false);
       if (!await invia(form, { supporto })) return;

@@ -19,7 +19,11 @@ import { el, esc, clear, fmtDate, fmtDateTime } from '../lib/ui.js';
 import { fmtEuro } from '../analisi/formato.js';
 
 const zona = document.getElementById('conto');
-const token = decodeURIComponent(location.hash.replace(/^#/, ''));
+// Un link troncato a metà di un «%xx» (es. «#abc%2») fa lanciare URIError a
+// decodeURIComponent: senza il try la pagina resterebbe sullo spinner. Il
+// codice vuoto non passa formaValida e avvia() mostra «Link non valido».
+let token = '';
+try { token = decodeURIComponent(location.hash.replace(/^#/, '')); } catch { token = ''; }
 
 function errore(titolo, testo) {
   zona.innerHTML = `<div class="card pp-card"><div class="card-b">

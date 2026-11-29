@@ -131,6 +131,8 @@ details.card[open]>summary .archivio-freccia{transform:rotate(90deg)}
 .interruttore input:checked+.interruttore-pista::after{transform:translateX(13px)}
 .interruttore input:focus-visible+.interruttore-pista{outline:2px solid var(--cri-red);outline-offset:2px}
 .stat:has(.interruttore) .s{padding-right:96px}
+.stat-corpo{border-radius:inherit}
+.stat-corpo:focus-visible{outline:2px solid var(--cri-red);outline-offset:4px}
 
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
 .card .card-h{padding:15px 18px;border-bottom:1px solid var(--line);font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -151,6 +153,10 @@ details.card[open]>summary .archivio-freccia{transform:rotate(90deg)}
 .chip.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
 .chip.danger{background:var(--danger-soft);color:var(--danger);border-color:transparent}
 .chip.info{background:var(--info-soft);color:var(--info);border-color:transparent}
+/* Pagata o incassata in parte: stesso colore di «da pagare», col bordo
+   tratteggiato. Prima era rossa, cioè più allarmante di una fattura mai
+   pagata e uguale alle righe scadute. */
+.chip.parziale{background:var(--warn-soft);color:var(--warn);border:1px dashed var(--warn)}
 .chip[data-stato],.chip[data-sollecito]{cursor:pointer}
 .chip[data-stato]:hover,.chip[data-sollecito]:hover{filter:brightness(0.94);box-shadow:0 0 0 2px var(--line) inset}
 [role="button"]:focus-visible,table.tbl tbody tr[role="button"]:focus-visible{outline:2px solid var(--cri-red);outline-offset:-2px}

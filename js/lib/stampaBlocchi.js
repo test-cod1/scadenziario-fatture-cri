@@ -111,6 +111,13 @@ export async function htmlDocumento(blocchi, titolo) {
   @media screen {
     body { max-width: 210mm; margin: 0 auto; padding: 6mm 8mm 8mm; }
   }
+  /* Anteprima aperta da telefono: 100 mm di rientro (circa 380 px) farebbero
+     uscire la firma dallo schermo. Resta spinta a destra, con le righe
+     allineate fra loro, ma senza superare la larghezza disponibile. La
+     stampa non cambia: vale solo a schermo. */
+  @media screen and (max-width: 600px) {
+    .firma { margin-left: auto; width: max-content; max-width: 100%; }
+  }
 </style></head><body>
 <table class="foglio"><thead><tr><td>
   <div class="intestazione">

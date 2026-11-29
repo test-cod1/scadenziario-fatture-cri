@@ -156,7 +156,7 @@ export async function renderRegistrazione(view, id, ctx) {
     hint.classList.remove('avviso');
   }
 
-  // ---------- tipo (pulsanti invece di una tendina: sono quattro e la
+  // ---------- tipo (pulsanti invece di una tendina: sono tre e la
   // scelta cambia il segno delle ore, quindi deve vedersi) ----------
   function scegliTipo(idTipo, daUtente) {
     rec.tipo = idTipo;

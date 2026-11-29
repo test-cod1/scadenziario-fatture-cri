@@ -14,9 +14,10 @@ import { bloccaCampi, avvisoSolaLettura } from '../solaLettura.js';
 
 // ============================================================
 //  EDITOR DEL PREVENTIVO DI FORMAZIONE
-//  Cinque passi numerati, nell'ordine in cui si scrive un preventivo: a chi
+//  Sei passi numerati, nell'ordine in cui si scrive un preventivo: a chi
 //  va, quali corsi (con quante persone e a che prezzo), dove si tengono,
-//  come si chiude il conto — IVA e sconti — e infine i dati del documento.
+//  come si chiude il conto — IVA e sconti —, i dati del documento e infine
+//  il link con cui il cliente manda i dati per la fattura.
 //  L'oggetto sta in fondo perché lo propongono i corsi scelti. A destra il
 //  riepilogo si aggiorna a ogni modifica e dice cosa manca prima di
 //  mandarlo.
@@ -717,7 +718,7 @@ function nuovoPreventivo(imp) {
 }
 
 // Il numero davanti al titolo dice l'ordine in cui si compila: chi apre
-// l'editor la prima volta vede subito che sono cinque passi, e quale viene
+// l'editor la prima volta vede subito che sono sei passi, e quale viene
 // dopo.
 function card(numero, titolo, corpo) {
   return el(`<div class="card">

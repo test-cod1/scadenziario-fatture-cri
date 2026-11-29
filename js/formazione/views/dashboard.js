@@ -202,7 +202,14 @@ export async function renderDashboard(view, ctx) {
         ${admin ? '<button class="btn ghost sm" data-del title="Elimina">🗑️</button>' : ''}
       </td>
     </tr>`);
-    tr.addEventListener('click', (e) => {
+    // Riga apribile anche da tastiera (Tab, poi Invio o Spazio). Invio e
+    // Spazio premuti su un pulsante o sulla tendina dello stato restano loro:
+    // senza questo filtro arriverebbero alla riga, che li annullerebbe e si
+    // aprirebbe.
+    tr.addEventListener('keydown', (e) => {
+      if (e.target !== tr && (e.key === 'Enter' || e.key === ' ')) e.stopImmediatePropagation();
+    });
+    rendiCliccabile(tr, (e) => {
       if (e.target.closest('button') || e.target.closest('select')) return;
       ctx.go(`#/formazione/preventivo/${p.id}`);
     });

@@ -29,7 +29,7 @@ import { fattureAttive } from '../data/storeAttive.js';
 import { svuotaCacheNomi } from '../data/store.js';
 import { variantiDi, gruppiDoppi, chiaveCliente } from '../lib/nomiClienti.js';
 import {
-  el, clear, esc, fmtEuro, fmtDate, toast, confirmDialog, debounce, openModal,
+  el, plurale, clear, esc, fmtEuro, fmtDate, toast, confirmDialog, debounce, openModal,
 } from '../lib/ui.js';
 
 export async function renderClientiAttive(view, ctx) {
@@ -80,7 +80,7 @@ export async function renderClientiAttive(view, ctx) {
 
     intro.appendChild(el(`<div class="grid stats" style="margin:0 0 18px">
       <div class="stat"><div class="k">Grafie in archivio</div><div class="v">${varianti.length}</div>
-        <div class="s">su ${fatture.length} fatture emesse</div></div>
+        <div class="s">su ${plurale(fatture.length, 'fattura emessa', 'fatture emesse')}</div></div>
       <div class="stat ${gruppi.length ? 'warn' : 'ok'}"><div class="k">Da unificare</div><div class="v">${gruppi.length}</div>
         <div class="s">${gruppi.length ? `${sicuri.length} sicuri · ${daVedere.length} da leggere` : 'nessun nome doppio'}</div></div>
       <div class="stat ok"><div class="k">Clienti dopo la pulizia</div><div class="v">${enti}</div>
@@ -88,7 +88,7 @@ export async function renderClientiAttive(view, ctx) {
     </div>`));
 
     if (!admin) {
-      intro.appendChild(el(`<p class="hint">Unificare i nomi è un'operazione da <b>amministratore dello
+      intro.appendChild(el(`<p class="muted" style="font-size:13px;margin:0 0 14px">Unificare i nomi è un'operazione da <b>amministratore dello
         scadenziario</b>: riscrive il cliente su tutte le fatture che portano quella grafia. Qui la pagina è in
         sola lettura — se vedi un doppione, segnalalo a chi amministra la sezione.</p>`));
     }

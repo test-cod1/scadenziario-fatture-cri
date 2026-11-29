@@ -25,6 +25,9 @@ export function fmtDateTime(iso) {
   return d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' +
     d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
 }
+// «1 fattura», «3 fatture»: niente più «fattura/e» né «1 fatture».
+export function plurale(n, uno, molti) { return `${n} ${Number(n) === 1 ? uno : molti}`; }
+
 export function fmtEuro(nv, dash = '—') {
   if (nv === null || nv === undefined || nv === '' || (typeof nv === 'number' && !Number.isFinite(nv))) return dash;
   return Number(nv).toLocaleString('it-IT', { style: 'currency', currency: 'EUR', useGrouping: 'always' });

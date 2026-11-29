@@ -1,5 +1,6 @@
 import { fatture } from '../data/store.js';
-import { el, clear, esc, fmtEuro, fmtEuroCompatto, rendiCliccabile, cellaCsv } from '../lib/ui.js';
+import { el, plurale, clear, esc, fmtEuro, fmtEuroCompatto, rendiCliccabile, cellaCsv } from '../lib/ui.js';
+import { thOrdinabile as thOrdinabileLib, collegaOrdinamento } from '../lib/ordinaTabella.js';
 import { FILTRO_FORNITORE_KEY, separaF24, valoreFiltroSoggetto } from '../lib/filtriReport.js';
 import { raggruppaPerSoggetto } from '../lib/soggetti.js';
 
@@ -140,12 +141,12 @@ function renderStats(node, righe, f24 = []) {
   const giorni = righe.map(giorniPagamento).filter(g => g !== null);
   const mediaGiorni = media(giorni);
   const cards = [
-    { k: 'FATTURATO', v: fmtEuro(fatturato), s: `${righe.length} fatture`, cls: 'accent' },
+    { k: 'FATTURATO', v: fmtEuro(fatturato), s: plurale(righe.length, 'fattura', 'fatture'), cls: 'accent' },
     { k: 'PAGATO', v: fmtEuro(pagato), s: fatturato ? Math.round(pagato / fatturato * 100) + '% del totale' : '—', cls: 'ok' },
     { k: 'DA PAGARE', v: fmtEuro(residuo), s: righe.filter(f => f._residuo > 0).length + ' fatture aperte', cls: residuo > 0 ? 'warn' : '' },
-    { k: 'TEMPO MEDIO DI PAGAMENTO', v: mediaGiorni !== null ? Math.round(mediaGiorni) + ' giorni' : '—', s: `${giorni.length} fatture saldate`, cls: '' },
+    { k: 'TEMPO MEDIO DI PAGAMENTO', v: mediaGiorni !== null ? Math.round(mediaGiorni) + ' giorni' : '—', s: plurale(giorni.length, 'fattura saldata', 'fatture saldate'), cls: '' },
   ];
-  if (stornato > 0) cards.push({ k: 'STORNATO (NOTE DI CREDITO)', v: fmtEuro(stornato), s: righe.filter(f => f._stornato > 0).length + ' fatture', cls: '' });
+  if (stornato > 0) cards.push({ k: 'STORNATO (NOTE DI CREDITO)', v: fmtEuro(stornato), s: plurale(righe.filter(f => f._stornato > 0).length, 'fattura', 'fatture'), cls: '' });
   if (f24.length) {
     const totaleF24 = f24.reduce((s, f) => s + Number(f.importo || 0), 0);
     const residuoF24 = f24.reduce((s, f) => s + (f._residuo || 0), 0);
@@ -194,10 +195,11 @@ function ordina(gruppi, sort, campoTesto) {
 
 // Etichetta di un'intestazione cliccabile per l'ordinamento, con la
 // freccina sulla colonna attiva.
+// Usa l'intestazione della libreria (un <button> dentro il <th>, con
+// aria-sort): prima era un <th> cliccabile solo col mouse, mentre le tabelle
+// delle fatture si ordinavano anche da tastiera.
 function thOrdinabile(label, campo, extraClass, sort) {
-  const attiva = sort.campo === campo;
-  const freccia = attiva ? (sort.dir === 'desc' ? ' ▼' : ' ▲') : '';
-  return `<th${extraClass ? ` class="${extraClass}"` : ''} data-sort="${campo}" style="cursor:pointer;user-select:none">${esc(label)}${freccia}</th>`;
+  return thOrdinabileLib(label, campo, sort, extraClass);
 }
 
 // Cliccando una riga si passa alla dashboard fatture già filtrata su quel
@@ -222,7 +224,7 @@ function renderFornitori(node, gruppi, ricerca, ctx, sort, onSort) {
     ${thOrdinabile('Residuo', 'residuo', 'money-col', sort)}
     ${thOrdinabile('Giorni medi pagamento', 'giorniMedi', '', sort)}
   </tr></thead><tbody></tbody></table>`);
-  table.querySelectorAll('th[data-sort]').forEach(th => th.addEventListener('click', () => onSort(th.dataset.sort)));
+  collegaOrdinamento(table, onSort);
   const tbody = table.querySelector('tbody');
   for (const g of gruppi) {
     const tr = el(`<tr title="Vedi le fatture di ${esc(g.fornitore)}">

@@ -1,6 +1,6 @@
 import { fattureAttive, incassi, noteCreditoAttive } from '../data/storeAttive.js';
 import { svuotaCacheNomi } from '../data/store.js';
-import { el, clear, esc, openModal, confirmDialog, toast, fmtEuro, fmtDate, todayISO, parseEuro, debounce } from '../lib/ui.js';
+import { el, plurale, clear, esc, openModal, confirmDialog, toast, fmtEuro, fmtDate, todayISO, parseEuro, debounce } from '../lib/ui.js';
 import { isFileFatturaElettronica, isXmlFatturaElettronica, leggiXmlFattura, parseFatturaAttivaXml, METODI } from '../lib/xmlFattura.js';
 import { letturaAnticipata, renderAnteprimaFile, bannerErroreLettura, bannerAbbinamento, fileToBase64, metodoAmmesso, nuovoIdFattura, confermaSeSuperaResiduo, collegaAutocompletamento, aggiornaDopo } from '../lib/documenti.js';
 import { CAMPO_DECIMALE, testoDecimale, testoDecimaleOVuoto } from '../lib/importi.js';
@@ -395,8 +395,8 @@ function renderIncassi(node, rec, ctx, onChange) {
 }
 
 // ============================================================
-//  Note di credito emesse — a differenza dei veri incassi, anche
-//  l'operatore può registrarle e rimuoverle (stessa scelta delle passive).
+//  Note di credito emesse — come gli incassi, le registra e le rimuove
+//  anche l'operatore (stessa scelta delle passive).
 // ============================================================
 function renderNoteCreditoAttive(node, rec, ctx, onChange) {
   clear(node);
@@ -564,7 +564,7 @@ export function apriNuovaNotaCreditoAttiva(ctx, onSaved, fatturaPreselezionata, 
         data,
         note: body.querySelector('#nc-note').value.trim() || null,
       }, righe);
-      toast(`Nota di credito registrata su ${righe.length} fattura/e`, 'ok');
+      toast(`Nota di credito registrata su ${plurale(righe.length, 'fattura', 'fatture')}`, 'ok');
       close();
       onSaved();
     } catch (e) {

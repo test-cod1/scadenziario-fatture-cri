@@ -1,5 +1,5 @@
 import { fattureAttive, incassi } from '../data/storeAttive.js';
-import { el, clear, esc, fmtDate, fmtEuro, giorniDa, debounce, rendiCliccabile, toast, todayISO, fineMeseISO, parseEuro } from '../lib/ui.js';
+import { el, plurale, clear, esc, fmtDate, fmtEuro, giorniDa, debounce, rendiCliccabile, toast, todayISO, fineMeseISO, parseEuro } from '../lib/ui.js';
 import { impostazioni } from '../data/store.js';
 import { FILTRO_CLIENTE_KEY, leggiFiltroSoggetto, nelSoggetto } from '../lib/filtriReport.js';
 import { CAMPO_DECIMALE } from '../lib/importi.js';
@@ -19,7 +19,7 @@ const apriSollecitoRapido = daEditor('apriSollecitoRapido');
 const apriNoteRapide = daEditor('apriNoteRapide');
 
 const STATO_LABEL = { da_incassare: 'Da incassare', incassata_parziale: 'Incassata parz.', incassata: 'Incassata', stornata: 'Stornata' };
-const STATO_CHIP = { da_incassare: 'warn', incassata_parziale: 'red', incassata: 'ok', stornata: 'info' };
+const STATO_CHIP = { da_incassare: 'warn', incassata_parziale: 'parziale', incassata: 'ok', stornata: 'info' };
 const STATI_CHIUSI = ['incassata', 'stornata'];
 
 // Colonne ordinabili: vedi il commento gemello in dashboard.js.
@@ -411,7 +411,7 @@ function renderStats(node, tutte, onClickTotale, onClickIncassatoMese, incassato
   const annoCorrente = oggi.slice(0, 4);
 
   const cards = [
-    { k: 'DA INCASSARE (TOTALE)', v: fmtEuro(totaleDovuto), s: `${nonIncassate.length} fatture`, cls: 'accent', onClick: onClickTotale, titolo: 'Filtra la tabella su queste fatture' },
+    { k: 'DA INCASSARE (TOTALE)', v: fmtEuro(totaleDovuto), s: plurale(nonIncassate.length, 'fattura', 'fatture'), cls: 'accent', onClick: onClickTotale, titolo: 'Filtra la tabella su queste fatture' },
     { k: 'INCASSATO QUESTO MESE', v: fmtEuro(incassatoMese), s: new Date().toLocaleDateString('it-IT', { month: 'long', year: 'numeric' }), cls: 'ok', onClick: onClickIncassatoMese, titolo: 'Filtra la tabella su queste fatture' },
     { k: 'INCASSATO QUEST\'ANNO', v: fmtEuro(incassatoAnno), s: annoCorrente, cls: 'ok', onClick: onClickIncassatoAnno, titolo: 'Filtra la tabella su queste fatture' },
   ];
@@ -432,7 +432,7 @@ function renderAlertAttive(node, tutte, giorniAllerta) {
   const nonIncassate = tutte.filter(f => !STATI_CHIUSI.includes(f.stato) && f.data_fattura);
   const oltreSoglia = nonIncassate.filter(f => { const g = giorniDa(f.data_fattura); return g !== null && -g > giorniAllerta; });
   if (!oltreSoglia.length) return;
-  node.appendChild(el(`<div class="banner danger"><div><b>⚠️ ${oltreSoglia.length} fattura/e emesse da oltre ${giorniAllerta} giorni e non ancora incassate</b></div></div>`));
+  node.appendChild(el(`<div class="banner danger"><div><b>⚠️ ${plurale(oltreSoglia.length, 'fattura emessa', 'fatture emesse')} da oltre ${giorniAllerta} giorni e non ancora ${oltreSoglia.length === 1 ? 'incassata' : 'incassate'}</b></div></div>`));
 }
 
 function renderTable(node, righe, ctx, ricarica, sort, onSort) {

@@ -1,5 +1,5 @@
 import { preventivi } from '../data/store.js';
-import { el, clear, fmtEuro, fmtDate, fmtKm, esc, toast, confirmDialog } from '../lib/ui.js';
+import { el, clear, fmtEuro, fmtDate, fmtKm, esc, toast, confirmDialog, rendiCliccabile } from '../lib/ui.js';
 import { stampaPreventivo } from '../lib/stampa.js';
 
 export async function renderDashboard(view, ctx) {
@@ -90,7 +90,13 @@ export async function renderDashboard(view, ctx) {
           ${admin ? '<button class="btn ghost sm" data-del title="Elimina">🗑️</button>' : ''}
         </td>
       </tr>`);
-      tr.addEventListener('click', (e) => {
+      // Riga apribile anche da tastiera (Tab, poi Invio o Spazio). Invio e
+      // Spazio premuti su un pulsante interno restano suoi: senza questo filtro
+      // arriverebbero alla riga, che li annullerebbe e si aprirebbe.
+      tr.addEventListener('keydown', (e) => {
+        if (e.target !== tr && (e.key === 'Enter' || e.key === ' ')) e.stopImmediatePropagation();
+      });
+      rendiCliccabile(tr, (e) => {
         if (e.target.closest('button')) return;
         ctx.go(`#/trasporti/preventivo/${p.id}`);
       });

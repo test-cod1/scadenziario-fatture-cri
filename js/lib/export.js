@@ -157,7 +157,7 @@ export function exportPDFAttive(righe, titolo = 'Fatture attive', finestra = nul
   <table>
     <thead><tr><th>Cliente</th><th>N. Fattura</th><th>Data</th><th class="num">Importo</th><th>Stato</th><th class="num">Residuo</th><th>Ultimo sollecito</th></tr></thead>
     <tbody>${rowsHtml}</tbody>
-    <tfoot><tr><td colspan="3">Totale (${righe.length} fatture)</td><td class="num">${fmtEuro(totale)}</td><td></td><td class="num">${fmtEuro(residuo)}</td><td></td></tr></tfoot>
+    <tfoot><tr><td colspan="3">Totale (${righe.length} ${righe.length === 1 ? 'fattura' : 'fatture'})</td><td class="num">${fmtEuro(totale)}</td><td></td><td class="num">${fmtEuro(residuo)}</td><td></td></tr></tfoot>
   </table>
   </body></html>`);
   w.document.close();

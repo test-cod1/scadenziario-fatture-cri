@@ -1,5 +1,5 @@
 import { fatture, pagamenti, noteCredito, impostazioni, proposte, svuotaCacheNomi } from '../data/store.js';
-import { el, clear, esc, openModal, confirmDialog, toast, fmtEuro, fmtDate, todayISO, sommaGiorniISO, parseEuro, debounce } from '../lib/ui.js';
+import { el, plurale, clear, esc, openModal, confirmDialog, toast, fmtEuro, fmtDate, todayISO, sommaGiorniISO, parseEuro, debounce } from '../lib/ui.js';
 import { isFileFatturaElettronica, isXmlFatturaElettronica, leggiXmlFattura, parseFatturaXml, METODI } from '../lib/xmlFattura.js';
 import { letturaAnticipata, renderAnteprimaFile, bannerErroreLettura, bannerAbbinamento, fileToBase64, metodoAmmesso, nuovoIdFattura, confermaSeSuperaResiduo, collegaAutocompletamento, aggiornaDopo } from '../lib/documenti.js';
 import { CAMPO_DECIMALE, testoDecimale, testoDecimaleOVuoto } from '../lib/importi.js';
@@ -796,7 +796,7 @@ export function apriNuovaNotaCredito(ctx, onSaved, fatturaPreselezionata, inizia
         data,
         note: body.querySelector('#nc-note').value.trim() || null,
       }, righe);
-      toast(`Nota di credito registrata su ${righe.length} fattura/e`, 'ok');
+      toast(`Nota di credito registrata su ${plurale(righe.length, 'fattura', 'fatture')}`, 'ok');
       close();
       onSaved();
     } catch (e) {

@@ -79,7 +79,9 @@ function bloccoXml(b) {
     return paragrafo(b.testo, {
       grassetto: b.grassetto,
       dimensione: b.piccolo ? 18 : 22,
-      allineamento: b.allineamento === 'destra' ? 'right' : 'both',
+      // A sinistra come nella versione da stampare (stampaBlocchi.js): lo
+      // stesso documento, in Word e in PDF, deve avere lo stesso aspetto.
+      allineamento: b.allineamento === 'destra' ? 'right' : 'left',
     });
   }
   if (b.t === 'firma') {

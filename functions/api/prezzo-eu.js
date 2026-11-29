@@ -38,11 +38,19 @@ export async function onRequestGet(context) {
   const user = await requireUser(request, env);
   if (!user) return json({ error: 'Accesso non autorizzato: effettua il login.' }, 401);
 
-  // Non basta essere autenticati: la chiave OpenRouteService (e la quota
-  // giornaliera che ci sta dietro) e' di questa sezione, quindi la puo'
-  // consumare solo chi e' autorizzato ai trasporti.
-  if (!await ruoloSezione(request, env, 'trasporti')) {
+  // Non basta essere autenticati: i prezzi UE servono alle impostazioni dei
+  // trasporti lunghi, e il tetto giornaliero di letture del bollettino (vedi
+  // _lib/quota.js) e' di questa sezione, quindi lo puo' consumare solo chi
+  // e' autorizzato ai trasporti.
+  // Aggiornare i prezzi e' una modifica delle impostazioni (il pulsante e'
+  // nascosto a chi ha la sola visualizzazione): chi e' lettore non la fa, e
+  // non spende la quota di tutti.
+  const ruolo = await ruoloSezione(request, env, 'trasporti');
+  if (!ruolo) {
     return json({ error: 'Non sei autorizzato ad accedere ai trasporti lunghi: chiedi a un amministratore del portale.' }, 403);
+  }
+  if (ruolo === 'lettore') {
+    return json({ error: 'Hai accesso ai trasporti lunghi in sola visualizzazione.' }, 403);
   }
 
   // Prima la cache, poi la quota: una risposta già pronta non tocca il
