@@ -4,7 +4,7 @@
 //  Serve perché i formati Office (.xlsx, .docx, .dotx) sono zip di file XML:
 //  l'export Excel lo scrive (js/lib/xlsx.js), il preventivo delle assistenze
 //  sanitarie legge la carta intestata .dotx e ne riscrive una copia come
-//  documento Word (js/assistenze/lib/carta.js).
+//  documento Word (js/lib/carta.js).
 //
 //  In scrittura le voci sono "stored", cioè senza compressione: evita di
 //  reimplementare deflate e per questi file (poche pagine di testo, più le

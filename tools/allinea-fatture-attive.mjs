@@ -1,7 +1,7 @@
 // ============================================================
 //  ALLINEA LE FATTURE ATTIVE AL REGISTRO DI FATTURAZIONE
-//  Uso:  npm run allinea-attive -- supabase/registro-<data>.csv
-//        npm run allinea-attive -- supabase/registro-<data>.csv --applica
+//  Uso:  npm run allinea-attive -- backup/dati-supabase/registro-<data>.csv
+//        npm run allinea-attive -- backup/dati-supabase/registro-<data>.csv --applica
 //
 //  Il registro è un CSV con intestazione e colonne separate da punto e
 //  virgola, riconosciute dal nome:
@@ -50,8 +50,8 @@ if (!NOME_REGISTRO) {
   console.error(`
 Manca il registro da cui allineare.
 
-    npm run allinea-attive -- supabase/registro-<data>.csv
-    npm run allinea-attive -- supabase/registro-<data>.csv --applica
+    npm run allinea-attive -- backup/dati-supabase/registro-<data>.csv
+    npm run allinea-attive -- backup/dati-supabase/registro-<data>.csv --applica
 
   Il file è un CSV con intestazione e colonne separate da punto e virgola,
   riconosciute dal nome:

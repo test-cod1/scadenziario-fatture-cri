@@ -8,7 +8,7 @@
 // ============================================================
 import { straordinari } from '../data/store.js';
 import { TIPI, totali, fmtOre, oreConSegno, tipoDi, etichettaMese, nominativo } from '../calc.js';
-import { el, clear, esc, toast, confirmDialog, selettoreMese, etichettaTipo, fmtGiorno, fmtOrario, rendiCliccabile } from '../lib/ui.js';
+import { el, clear, esc, toast, confirmDialog, selettoreMese, etichettaTipo, fmtGiorno, fmtOrario, rendiCliccabile, puoEliminare } from '../lib/ui.js';
 import { exportXLSX, stampaElenco } from '../lib/export.js';
 
 export async function renderRegistro(view, ctx) {
@@ -153,7 +153,7 @@ export async function renderRegistro(view, ctx) {
       <td>${esc(etichettaTipo(r.tipo))}</td>
       <td>${esc(r.causale || '—')}${r.servizio ? `<div class="small muted">${esc(r.servizio)}</div>` : ''}</td>
       <td style="white-space:nowrap;text-align:right">
-        <button class="btn ghost sm" data-del data-scrive title="Elimina">🗑️</button>
+        ${puoEliminare(ctx, r) ? '<button class="btn ghost sm" data-del data-scrive title="Elimina">🗑️</button>' : ''}
       </td>
     </tr>`);
 
@@ -168,7 +168,7 @@ export async function renderRegistro(view, ctx) {
       ctx.go(`#/straordinari/registrazione/${r.id}`);
     });
 
-    tr.querySelector('[data-del]').addEventListener('click', async () => {
+    tr.querySelector('[data-del]')?.addEventListener('click', async () => {
       if (!await confirmDialog(
         `Eliminare definitivamente lo straordinario di ${r.dipendente_nome} del ${fmtGiorno(r.data)}? Le ore spariscono dai totali del mese.`,
         { danger: true, okLabel: 'Elimina' })) return;

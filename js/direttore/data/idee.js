@@ -3,6 +3,7 @@
 //  Permessi e autore li decide il database (patch-2026-10-19-idee-
 //  telegram.sql): qui non si ripete nessun controllo.
 // ============================================================
+import { NON_ELIMINABILE } from '../../lib/ui.js';
 import { impegni } from './store.js';
 
 const nowISO = () => new Date().toISOString();
@@ -53,8 +54,9 @@ export const idee = {
 
   async remove(id) {
     const sb = await sbClient();
-    const { error } = await sb.from('idee_direttore').delete().eq('id', id);
+    const { data: tolte, error } = await sb.from('idee_direttore').delete().eq('id', id).select('id');
     if (error) throw error;
+    if (!tolte?.length) throw new Error(NON_ELIMINABILE);
   },
 
   // L'idea diventa un impegno: titolo dalla prima riga, il testo intero nei

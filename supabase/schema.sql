@@ -663,15 +663,14 @@ create policy pagamenti_read on public.pagamenti for select using (public.puo_le
 -- Registrare e rimuovere pagamenti è di chi ha accesso allo scadenziario,
 -- operatore o admin (fino al 17/11/2026 solo l'admin: vedi
 -- patch-2026-11-18-pagamenti-operatori.sql). created_by deve essere chi
--- scrive. Modificarli resta dell'admin: l'app non lo fa e il registro
--- modifiche traccia solo aggiunte e rimozioni.
+-- scrive. Modificarli non può nessuno (patch-2026-11-30-sicurezza.sql):
+-- l'app non lo fa, e il registro modifiche traccia solo aggiunte e
+-- rimozioni; per correggere un pagamento lo si rimuove e lo si riaggiunge.
 drop policy if exists pagamenti_write on public.pagamenti;
 drop policy if exists pagamenti_insert on public.pagamenti;
 create policy pagamenti_insert on public.pagamenti for insert
   with check (public.puo_scrivere() and created_by = auth.uid());
 drop policy if exists pagamenti_update on public.pagamenti;
-create policy pagamenti_update on public.pagamenti for update
-  using (public.e_admin()) with check (public.e_admin());
 drop policy if exists pagamenti_delete on public.pagamenti;
 create policy pagamenti_delete on public.pagamenti for delete
   using (public.puo_scrivere());
@@ -719,9 +718,15 @@ create policy note_credito_write on public.note_credito for all
 
 drop policy if exists note_credito_righe_read on public.note_credito_righe;
 create policy note_credito_righe_read on public.note_credito_righe for select using (public.puo_leggere());
+-- Le righe si aggiungono e si tolgono, non si modificano: il registro
+-- modifiche traccia solo quelle due cose (patch-2026-11-30-sicurezza.sql).
 drop policy if exists note_credito_righe_write on public.note_credito_righe;
-create policy note_credito_righe_write on public.note_credito_righe for all
-  using (public.puo_scrivere()) with check (public.puo_scrivere());
+drop policy if exists note_credito_righe_insert on public.note_credito_righe;
+create policy note_credito_righe_insert on public.note_credito_righe for insert
+  with check (public.puo_scrivere());
+drop policy if exists note_credito_righe_delete on public.note_credito_righe;
+create policy note_credito_righe_delete on public.note_credito_righe for delete
+  using (public.puo_scrivere());
 
 -- Lettura: l'admin vede tutte le proposte, l'operatore solo le proprie, il
 -- lettore (sola visualizzazione) tutte, senza poterle toccare.
@@ -1041,12 +1046,19 @@ create policy fatture_attive_write on public.fatture_attive for all
 -- A differenza dei pagamenti delle fatture passive (dove scrive solo
 -- l'admin, tramite un flusso di proposte separato), qui non è previsto un
 -- sistema di proposte: anche l'operatore registra direttamente gli incassi,
--- come già fa con le note di credito.
+-- come già fa con le note di credito. Registrarli e rimuoverli, non
+-- modificarli: il registro modifiche delle attive traccia solo quelle due
+-- cose (patch-2026-11-30-sicurezza.sql). Vale anche per le righe delle note
+-- di credito qui sotto.
 drop policy if exists incassi_read on public.incassi;
 create policy incassi_read on public.incassi for select using (public.puo_leggere());
 drop policy if exists incassi_write on public.incassi;
-create policy incassi_write on public.incassi for all
-  using (public.puo_scrivere()) with check (public.puo_scrivere());
+drop policy if exists incassi_insert on public.incassi;
+create policy incassi_insert on public.incassi for insert
+  with check (public.puo_scrivere());
+drop policy if exists incassi_delete on public.incassi;
+create policy incassi_delete on public.incassi for delete
+  using (public.puo_scrivere());
 
 drop policy if exists note_credito_attive_read on public.note_credito_attive;
 create policy note_credito_attive_read on public.note_credito_attive for select using (public.puo_leggere());
@@ -1057,8 +1069,12 @@ create policy note_credito_attive_write on public.note_credito_attive for all
 drop policy if exists note_credito_attive_righe_read on public.note_credito_attive_righe;
 create policy note_credito_attive_righe_read on public.note_credito_attive_righe for select using (public.puo_leggere());
 drop policy if exists note_credito_attive_righe_write on public.note_credito_attive_righe;
-create policy note_credito_attive_righe_write on public.note_credito_attive_righe for all
-  using (public.puo_scrivere()) with check (public.puo_scrivere());
+drop policy if exists note_credito_attive_righe_insert on public.note_credito_attive_righe;
+create policy note_credito_attive_righe_insert on public.note_credito_attive_righe for insert
+  with check (public.puo_scrivere());
+drop policy if exists note_credito_attive_righe_delete on public.note_credito_attive_righe;
+create policy note_credito_attive_righe_delete on public.note_credito_attive_righe for delete
+  using (public.puo_scrivere());
 
 -- Sola lettura per gli admin, come il registro modifiche delle passive:
 -- nessuna policy di insert/update/delete per authenticated, solo i trigger
@@ -1128,8 +1144,15 @@ create policy prev_delete on public.preventivi for delete
 
 drop policy if exists imp_trasf_read on public.impostazioni_trasferte;
 create policy imp_trasf_read on public.impostazioni_trasferte for select using (public.accede_a('trasporti'));
+-- Una riga sola di configurazione: si inserisce (l'app salva con un upsert,
+-- cioè INSERT ... ON CONFLICT DO UPDATE) e si modifica, non si cancella
+-- (patch-2026-11-30-sicurezza.sql). Lo stesso per assistenze e formazione.
 drop policy if exists imp_trasf_write on public.impostazioni_trasferte;
-create policy imp_trasf_write on public.impostazioni_trasferte for all
+drop policy if exists imp_trasf_insert on public.impostazioni_trasferte;
+create policy imp_trasf_insert on public.impostazioni_trasferte for insert
+  with check (public.accede_a('trasporti'));
+drop policy if exists imp_trasf_update on public.impostazioni_trasferte;
+create policy imp_trasf_update on public.impostazioni_trasferte for update
   using (public.accede_a('trasporti')) with check (public.accede_a('trasporti'));
 
 -- ============================================================
@@ -1231,12 +1254,17 @@ create policy prev_ass_delete on public.preventivi_assistenze for delete
 -- servono i permessi di admin). E' voluto, ma non era scritto da nessuna
 -- parte: se un domani il tariffario deve diventare materia da soli admin,
 -- basta sostituire accede_a('assistenze') con e_admin_sezione('assistenze')
--- nella policy di scrittura qui sotto e aggiungere il controllo del ruolo in
--- js/assistenze/views/impostazioni.js.
+-- nelle policy di inserimento e modifica qui sotto e aggiungere il controllo
+-- del ruolo in js/assistenze/views/impostazioni.js. Cancellare la riga non
+-- lo può nessuno (patch-2026-11-30-sicurezza.sql).
 drop policy if exists imp_ass_read on public.impostazioni_assistenze;
 create policy imp_ass_read on public.impostazioni_assistenze for select using (public.accede_a('assistenze'));
 drop policy if exists imp_ass_write on public.impostazioni_assistenze;
-create policy imp_ass_write on public.impostazioni_assistenze for all
+drop policy if exists imp_ass_insert on public.impostazioni_assistenze;
+create policy imp_ass_insert on public.impostazioni_assistenze for insert
+  with check (public.accede_a('assistenze'));
+drop policy if exists imp_ass_update on public.impostazioni_assistenze;
+create policy imp_ass_update on public.impostazioni_assistenze for update
   using (public.accede_a('assistenze')) with check (public.accede_a('assistenze'));
 
 -- ============================================================
@@ -1309,9 +1337,24 @@ alter table public.clienti_assistenze enable row level security;
 drop policy if exists clienti_ass_read on public.clienti_assistenze;
 create policy clienti_ass_read on public.clienti_assistenze for select
   using (public.accede_a('assistenze'));
+-- Eliminare una scheda è dell'admin; chi l'ha appena inserita può toglierla
+-- nei primi 15 minuti (patch-2026-11-30-sicurezza.sql). Lo stesso vale per
+-- la rubrica della formazione, i dipendenti e gli straordinari, gli impegni
+-- e le idee del Direttore, i movimenti di Analisi: autore e data di
+-- creazione li scrive il database (trigger on_<tabella>_autore e
+-- on_<tabella>_creazione), quindi la finestra non si allunga dal browser.
 drop policy if exists clienti_ass_write on public.clienti_assistenze;
-create policy clienti_ass_write on public.clienti_assistenze for all
+drop policy if exists clienti_ass_insert on public.clienti_assistenze;
+create policy clienti_ass_insert on public.clienti_assistenze for insert
+  with check (public.accede_a('assistenze'));
+drop policy if exists clienti_ass_update on public.clienti_assistenze;
+create policy clienti_ass_update on public.clienti_assistenze for update
   using (public.accede_a('assistenze')) with check (public.accede_a('assistenze'));
+drop policy if exists clienti_ass_delete on public.clienti_assistenze;
+create policy clienti_ass_delete on public.clienti_assistenze for delete
+  using (public.e_admin_sezione('assistenze')
+         or (public.accede_a('assistenze') and created_by = auth.uid()
+             and created_at > now() - interval '15 minutes'));
 
 -- ============================================================
 --  SEZIONE FORMAZIONE ESTERNA (generatore di preventivi per i corsi)
@@ -1398,14 +1441,27 @@ drop policy if exists clienti_form_read on public.clienti_formazione;
 create policy clienti_form_read on public.clienti_formazione for select
   using (public.accede_a('formazione'));
 drop policy if exists clienti_form_write on public.clienti_formazione;
-create policy clienti_form_write on public.clienti_formazione for all
+drop policy if exists clienti_form_insert on public.clienti_formazione;
+create policy clienti_form_insert on public.clienti_formazione for insert
+  with check (public.accede_a('formazione'));
+drop policy if exists clienti_form_update on public.clienti_formazione;
+create policy clienti_form_update on public.clienti_formazione for update
   using (public.accede_a('formazione')) with check (public.accede_a('formazione'));
+drop policy if exists clienti_form_delete on public.clienti_formazione;
+create policy clienti_form_delete on public.clienti_formazione for delete
+  using (public.e_admin_sezione('formazione')
+         or (public.accede_a('formazione') and created_by = auth.uid()
+             and created_at > now() - interval '15 minutes'));
 
 drop policy if exists imp_form_read on public.impostazioni_formazione;
 create policy imp_form_read on public.impostazioni_formazione for select
   using (public.accede_a('formazione'));
 drop policy if exists imp_form_write on public.impostazioni_formazione;
-create policy imp_form_write on public.impostazioni_formazione for all
+drop policy if exists imp_form_insert on public.impostazioni_formazione;
+create policy imp_form_insert on public.impostazioni_formazione for insert
+  with check (public.accede_a('formazione'));
+drop policy if exists imp_form_update on public.impostazioni_formazione;
+create policy imp_form_update on public.impostazioni_formazione for update
   using (public.accede_a('formazione')) with check (public.accede_a('formazione'));
 
 -- ------------------------------------------------------------------
@@ -1639,7 +1695,10 @@ create table if not exists public.impostazioni_straordinari (
 -- ---------- ROW LEVEL SECURITY DELLA SEZIONE ----------
 -- Chi ha accesso alla sezione legge e scrive: è il responsabile della
 -- centrale operativa che registra, e distinguere fra lettura e scrittura per
--- chi è già stato abilitato non proteggerebbe nulla. Le impostazioni
+-- chi è già stato abilitato non proteggerebbe nulla. Eliminare è invece
+-- dell'admin di sezione, o di chi ha inserito la riga nei primi 15 minuti
+-- (patch-2026-11-30-sicurezza.sql): una riga eliminata sparisce dai totali
+-- del mese senza lasciare traccia nel registro. Le impostazioni
 -- (causali e soglie) restano invece al solo admin di sezione: sono le regole
 -- con cui si legge tutto il registro, non un dato di giornata.
 -- L'eliminazione di un dipendente con straordinari a suo carico la impedisce la
@@ -1652,15 +1711,33 @@ drop policy if exists dipendenti_str_read on public.dipendenti_straordinari;
 create policy dipendenti_str_read on public.dipendenti_straordinari for select
   using (public.accede_a('straordinari'));
 drop policy if exists dipendenti_str_write on public.dipendenti_straordinari;
-create policy dipendenti_str_write on public.dipendenti_straordinari for all
+drop policy if exists dipendenti_str_insert on public.dipendenti_straordinari;
+create policy dipendenti_str_insert on public.dipendenti_straordinari for insert
+  with check (public.accede_a('straordinari'));
+drop policy if exists dipendenti_str_update on public.dipendenti_straordinari;
+create policy dipendenti_str_update on public.dipendenti_straordinari for update
   using (public.accede_a('straordinari')) with check (public.accede_a('straordinari'));
+drop policy if exists dipendenti_str_delete on public.dipendenti_straordinari;
+create policy dipendenti_str_delete on public.dipendenti_straordinari for delete
+  using (public.e_admin_sezione('straordinari')
+         or (public.accede_a('straordinari') and created_by = auth.uid()
+             and created_at > now() - interval '15 minutes'));
 
 drop policy if exists straord_read on public.straordinari;
 create policy straord_read on public.straordinari for select
   using (public.accede_a('straordinari'));
 drop policy if exists straord_write on public.straordinari;
-create policy straord_write on public.straordinari for all
+drop policy if exists straord_insert on public.straordinari;
+create policy straord_insert on public.straordinari for insert
+  with check (public.accede_a('straordinari'));
+drop policy if exists straord_update on public.straordinari;
+create policy straord_update on public.straordinari for update
   using (public.accede_a('straordinari')) with check (public.accede_a('straordinari'));
+drop policy if exists straord_delete on public.straordinari;
+create policy straord_delete on public.straordinari for delete
+  using (public.e_admin_sezione('straordinari')
+         or (public.accede_a('straordinari') and created_by = auth.uid()
+             and created_at > now() - interval '15 minutes'));
 
 drop policy if exists imp_straord_read on public.impostazioni_straordinari;
 create policy imp_straord_read on public.impostazioni_straordinari for select
@@ -1728,9 +1805,20 @@ alter table public.impegni_direttore enable row level security;
 drop policy if exists impegni_dir_read on public.impegni_direttore;
 create policy impegni_dir_read on public.impegni_direttore for select
   using (public.accede_a('direttore'));
+-- Eliminare: l'admin della sezione, o chi l'ha scritto nei primi 15 minuti
+-- (patch-2026-11-30-sicurezza.sql).
 drop policy if exists impegni_dir_write on public.impegni_direttore;
-create policy impegni_dir_write on public.impegni_direttore for all
+drop policy if exists impegni_dir_insert on public.impegni_direttore;
+create policy impegni_dir_insert on public.impegni_direttore for insert
+  with check (public.accede_a('direttore'));
+drop policy if exists impegni_dir_update on public.impegni_direttore;
+create policy impegni_dir_update on public.impegni_direttore for update
   using (public.accede_a('direttore')) with check (public.accede_a('direttore'));
+drop policy if exists impegni_dir_delete on public.impegni_direttore;
+create policy impegni_dir_delete on public.impegni_direttore for delete
+  using (public.e_admin_sezione('direttore')
+         or (public.accede_a('direttore') and created_by = auth.uid()
+             and created_at > now() - interval '15 minutes'));
 
 
 -- ============================================================
@@ -1810,9 +1898,20 @@ create policy centri_costo_write on public.centri_costo for all to authenticated
 drop policy if exists movimenti_analisi_read on public.movimenti_analisi;
 create policy movimenti_analisi_read on public.movimenti_analisi for select to authenticated
   using (public.accede_a('analisi'));
+-- Eliminare un movimento: l'admin di Analisi, o chi l'ha registrato nei
+-- primi 15 minuti (patch-2026-11-30-sicurezza.sql).
 drop policy if exists movimenti_analisi_write on public.movimenti_analisi;
-create policy movimenti_analisi_write on public.movimenti_analisi for all to authenticated
+drop policy if exists movimenti_analisi_insert on public.movimenti_analisi;
+create policy movimenti_analisi_insert on public.movimenti_analisi for insert to authenticated
+  with check (public.accede_a('analisi'));
+drop policy if exists movimenti_analisi_update on public.movimenti_analisi;
+create policy movimenti_analisi_update on public.movimenti_analisi for update to authenticated
   using (public.accede_a('analisi')) with check (public.accede_a('analisi'));
+drop policy if exists movimenti_analisi_delete on public.movimenti_analisi;
+create policy movimenti_analisi_delete on public.movimenti_analisi for delete to authenticated
+  using (public.e_admin_sezione('analisi')
+         or (public.accede_a('analisi') and created_by = auth.uid()
+             and created_at > now() - interval '15 minutes'));
 
 -- ------------------------------------------------------------
 --  Totali di pagamenti e incassi per periodo (dashboard dello
@@ -1887,10 +1986,23 @@ begin
   return new;
 end; $$;
 
+-- Tutte le tabelle in cui created_by lo manda il browser (estese da
+-- patch-2026-11-30-sicurezza.sql: prima erano solo quelle delle fatture).
+-- Scadenze e procedure hanno il loro blocco più sotto; le idee del
+-- Direttore usano autore_id, col trigger on_idee_autore.
 do $$
 declare t text;
 begin
-  foreach t in array array['fatture','pagamenti','note_credito','fatture_attive','incassi','note_credito_attive'] loop
+  foreach t in array array[
+    'fatture','pagamenti','note_credito','fatture_attive','incassi','note_credito_attive',
+    'ritenute_versamenti',
+    'preventivi','preventivi_assistenze','clienti_assistenze',
+    'preventivi_formazione','clienti_formazione','corsi_formazione','dati_fatturazione',
+    'dipendenti_straordinari','straordinari',
+    'impegni_direttore',
+    'centri_costo','movimenti_analisi'
+  ] loop
+    if to_regclass('public.' || t) is null then continue; end if;
     execute format('drop trigger if exists on_%1$s_autore on public.%1$I', t);
     execute format('create trigger on_%1$s_autore before insert or update on public.%1$I
                     for each row execute procedure public.trg_forza_autore()', t);
@@ -1898,6 +2010,26 @@ begin
 end $$;
 
 revoke all on function public.trg_forza_autore() from public, anon, authenticated;
+
+-- I preventivi di trasporto hanno anche l'email dell'autore (serviva per
+-- quelli importati dal vecchio gestionale, i cui autori non esistono qui):
+-- per quelli nuovi la scrive il database, dal token.
+create or replace function public.trg_preventivi_autore_email()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    if auth.uid() is not null then new.created_by_email := auth.jwt() ->> 'email'; end if;
+  else
+    new.created_by_email := old.created_by_email;
+  end if;
+  return new;
+end; $$;
+
+drop trigger if exists on_preventivi_autore_email on public.preventivi;
+create trigger on_preventivi_autore_email before insert or update on public.preventivi
+  for each row execute procedure public.trg_preventivi_autore_email();
+
+revoke all on function public.trg_preventivi_autore_email() from public, anon, authenticated;
 revoke all on function public.trg_proposte_autori() from public, anon, authenticated;
 
 -- ============================================================
@@ -2192,9 +2324,20 @@ alter table public.idee_direttore enable row level security;
 drop policy if exists idee_dir_read on public.idee_direttore;
 create policy idee_dir_read on public.idee_direttore for select
   using (public.accede_a('direttore'));
+-- Eliminare: l'admin della sezione, o l'autore nei primi 15 minuti
+-- (patch-2026-11-30-sicurezza.sql).
 drop policy if exists idee_dir_write on public.idee_direttore;
-create policy idee_dir_write on public.idee_direttore for all
+drop policy if exists idee_dir_insert on public.idee_direttore;
+create policy idee_dir_insert on public.idee_direttore for insert
+  with check (public.accede_a('direttore'));
+drop policy if exists idee_dir_update on public.idee_direttore;
+create policy idee_dir_update on public.idee_direttore for update
   using (public.accede_a('direttore')) with check (public.accede_a('direttore'));
+drop policy if exists idee_dir_delete on public.idee_direttore;
+create policy idee_dir_delete on public.idee_direttore for delete
+  using (public.e_admin_sezione('direttore')
+         or (public.accede_a('direttore') and autore_id = auth.uid()
+             and created_at > now() - interval '15 minutes'));
 
 -- Autore: dal portale è chi è collegato, e non si cambia dopo. Dal webhook
 -- Telegram (service role, auth.uid() nullo) lo scrive il webhook stesso.
@@ -2219,6 +2362,41 @@ drop trigger if exists on_idee_autore on public.idee_direttore;
 create trigger on_idee_autore before insert or update on public.idee_direttore
   for each row execute procedure public.trg_idee_autore();
 revoke all on function public.trg_idee_autore() from public, anon, authenticated;
+
+-- Data di creazione scritta dal database (patch-2026-11-30-sicurezza.sql):
+-- la finestra dei 15 minuti per eliminare si misura su questa, e un client
+-- che potesse riscriverla cancellerebbe quando vuole. Come
+-- trg_scadenze_creazione, ma con la service role (import, ripristini) la data
+-- mandata resta. Qui e non accanto alle singole tabelle perché le idee
+-- nascono solo ora.
+create or replace function public.trg_blocca_creazione()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    if auth.uid() is not null then new.created_at := now(); end if;
+  else
+    new.created_at := old.created_at;
+  end if;
+  return new;
+end; $$;
+
+do $$
+declare t text;
+begin
+  foreach t in array array[
+    'clienti_assistenze','clienti_formazione',
+    'dipendenti_straordinari','straordinari',
+    'impegni_direttore','idee_direttore',
+    'movimenti_analisi'
+  ] loop
+    if to_regclass('public.' || t) is null then continue; end if;
+    execute format('drop trigger if exists on_%1$s_creazione on public.%1$I', t);
+    execute format('create trigger on_%1$s_creazione before insert or update on public.%1$I
+                    for each row execute procedure public.trg_blocca_creazione()', t);
+  end loop;
+end $$;
+
+revoke all on function public.trg_blocca_creazione() from public, anon, authenticated;
 
 -- 2. Collegamenti Telegram -------------------------------------------------
 create table if not exists public.telegram_collegamenti (

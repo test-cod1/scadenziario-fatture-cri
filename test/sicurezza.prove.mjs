@@ -12,6 +12,8 @@ import { generaPassword, ALFABETO_PASSWORD } from '../functions/api/crea-utente.
 import { LIMITI, consumaQuota } from '../functions/_lib/quota.js';
 import { intestazioneUtente } from '../functions/_lib/auth.js';
 import { HEADER_SICUREZZA } from '../js/lib/securityHeaders.mjs';
+import { onRequestPost as geocodePost } from '../functions/api/geocode.js';
+import { ROUTES } from '../functions/_lib/rotte.js';
 
 gruppo('Sicurezza — password provvisoria');
 
@@ -127,6 +129,66 @@ prova('email di prova: se il contatore non risponde si blocca, le altre funzioni
       () => consumaQuota(richiesta('Bearer t'), {}, 'estrai-fattura'));
     uguale(ai.esito.ok, true, 'la lettura delle fatture non si ferma per un contatore che manca');
   } finally { console.warn = avviso; }
+});
+
+prova('un contatore che risponde null, 0 o testo vale «non risponde», non «prima chiamata»', async () => {
+  const avviso = console.warn; console.warn = () => {};
+  try {
+    for (const corpo of ['null', '0', '"7"', '2.5', '-1', '[]']) {
+      const email = await conFetchFinto(() => new Response(corpo, { status: 200 }),
+        () => consumaQuota(richiesta('Bearer t'), {}, 'promemoria-prova', { bloccaSeNonRisponde: true }));
+      uguale([email.esito.ok, email.esito.nonDisponibile], [false, true], `risposta ${corpo}`);
+      const ai = await conFetchFinto(() => new Response(corpo, { status: 200 }),
+        () => consumaQuota(richiesta('Bearer t'), {}, 'estrai-fattura'));
+      uguale(ai.esito.ok, true, `risposta ${corpo}: senza blocco si lascia passare`);
+    }
+  } finally { console.warn = avviso; }
+});
+
+gruppo('Sicurezza — /api/geocode in POST');
+
+// L'indirizzo cercato è un dato del cliente: va nel corpo, non nell'URL
+// (che finisce nei log). Supabase e OpenRouteService finti.
+async function cercaIndirizzo(corpo, { ruolo = 'operatore', token = 't' } = {}) {
+  const originale = globalThis.fetch;
+  const ors = [];
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.startsWith('https://db.finto/auth/v1/user')) return new Response('{"id":"u1"}', { status: 200 });
+    if (u.startsWith('https://db.finto/rest/v1/rpc/ruolo_sezione')) return new Response(JSON.stringify(ruolo), { status: 200 });
+    if (u.startsWith('https://db.finto/rest/v1/rpc/consuma_quota')) return new Response('1', { status: 200 });
+    if (u.startsWith('https://api.openrouteservice.org/')) { ors.push(new URL(u)); return new Response('{"features":[]}', { status: 200 }); }
+    throw new Error('chiamata inattesa: ' + u);
+  };
+  try {
+    const request = new Request('https://esempio.test/api/geocode', {
+      method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: typeof corpo === 'string' ? corpo : JSON.stringify(corpo),
+    });
+    const res = await geocodePost({ request, env: { SUPABASE_URL: 'https://db.finto', ORS_KEY: 'k' } });
+    return { status: res.status, ors };
+  } finally { globalThis.fetch = originale; }
+}
+
+prova('la rotta accetta solo POST', () => {
+  uguale(Object.keys(ROUTES['/api/geocode'] || {}), ['POST']);
+});
+
+prova('il testo arriva dal corpo, e la dimensione resta nei limiti', async () => {
+  const r = await cercaIndirizzo({ text: ' Via Roma 1, Genova ', size: 3 });
+  uguale(r.status, 200);
+  uguale([r.ors[0].searchParams.get('text'), r.ors[0].searchParams.get('size')], ['Via Roma 1, Genova', '3']);
+  uguale((await cercaIndirizzo({ text: 'Via Roma 1', size: 5000 })).ors[0].searchParams.get('size'), '6');
+  uguale((await cercaIndirizzo({ text: 'x'.repeat(301) })).status, 400);
+  uguale((await cercaIndirizzo('non json')).status, 400);
+  uguale((await cercaIndirizzo(null)).ors.length, 0, 'senza testo non si consuma la quota');
+});
+
+prova('ruolo e login restano controllati prima di tutto', async () => {
+  uguale((await cercaIndirizzo({ text: 'Via Roma 1' }, { token: '' })).status, 401);
+  const lettore = await cercaIndirizzo({ text: 'Via Roma 1' }, { ruolo: 'lettore' });
+  uguale([lettore.status, lettore.ors.length], [403, 0]);
+  uguale((await cercaIndirizzo({ text: 'Via Roma 1' }, { ruolo: null })).status, 403);
 });
 
 prova('connect-src apre solo il nostro progetto Supabase, lo stesso di js/config.js', async () => {

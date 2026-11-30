@@ -13,15 +13,24 @@ wrangler.jsonc
 worker.js
 functions/
 supabase/
-# Script di manutenzione lanciati a mano da chi sviluppa (la rigenerazione
-# dell'elenco enti IndicePA): non fanno parte del sito e non hanno motivo di
-# essere scaricabili dal dominio pubblico.
+# Script di manutenzione lanciati a mano da chi sviluppa (backup,
+# allineamento del registro, build): non fanno parte del sito e non hanno
+# motivo di essere scaricabili dal dominio pubblico.
 tools/
 server.js
 package.json
 package-lock.json
 eslint.config.mjs
 README.md
+# Documentazione interna: le revisioni descrivono i punti deboli del portale
+# con file e righe, e non devono essere scaricabili dal dominio pubblico
+# (29/11/2026: REVISIONE-2026-11-29.md era pubblicato). Stanno tutte in docs/;
+# *.md copre anche quelle lasciate per sbaglio nella radice nel deploy come
+# Worker (tools/build-pages.mjs legge solo le voci senza asterisco).
+docs/
+*.md
+REVISIONE-2026-11-29.md
+REVISIONE-ESTERNA-2026-11-15.md
 .gitignore
 .assetsignore
 test/

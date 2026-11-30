@@ -6,7 +6,7 @@
 //  diventano un impegno con un clic.
 // ============================================================
 import { idee as store, telegram, STATI_IDEA, statoIdea } from '../data/idee.js';
-import { el, clear, esc, toast, confirmDialog, fmtDateTime } from '../../lib/ui.js';
+import { el, clear, esc, toast, confirmDialog, fmtDateTime, puoEliminare } from '../../lib/ui.js';
 
 export async function renderIdee(view, ctx) {
   let elenco = await store.list();
@@ -89,7 +89,7 @@ export async function renderIdee(view, ctx) {
       <div class="dir-azioni" style="flex-wrap:wrap;justify-content:flex-end">
         <select data-stato data-scrive aria-label="Stato dell'idea">${STATI_IDEA.map(s => `<option value="${s.id}" ${s.id === i.stato ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}</select>
         ${i.impegno_id ? '' : '<button class="btn ghost sm" data-impegno data-scrive title="Crea un impegno da questa idea">→ Impegno</button>'}
-        <button class="btn ghost sm" data-del data-scrive title="Elimina">🗑️</button>
+        ${puoEliminare(ctx, i, 'autore_id') ? '<button class="btn ghost sm" data-del data-scrive title="Elimina">🗑️</button>' : ''}
       </div>
     </div>`);
     r.querySelector('[data-stato]').addEventListener('change', async (e) => {
@@ -106,7 +106,7 @@ export async function renderIdee(view, ctx) {
         disegna();
       } catch (err) { e.target.disabled = false; toast('Non è riuscito: ' + err.message, 'err'); }
     });
-    r.querySelector('[data-del]').addEventListener('click', async () => {
+    r.querySelector('[data-del]')?.addEventListener('click', async () => {
       const breve = i.testo.length > 60 ? i.testo.slice(0, 59) + '…' : i.testo;
       if (!await confirmDialog(`Eliminare l'idea «${breve}»?`, { danger: true, okLabel: 'Elimina' })) return;
       try { await store.remove(i.id); } catch (err) { toast('Non è riuscito: ' + err.message, 'err'); return; }

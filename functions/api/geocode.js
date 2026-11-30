@@ -1,6 +1,11 @@
 // ============================================================
 //  Cloudflare Pages Function — Geocoding (indirizzo -> coordinate)
-//  Endpoint: GET /api/geocode?text=...&size=6
+//  Endpoint: POST /api/geocode   corpo JSON { text, size }   (size 1-20, di
+//  norma 6)
+//
+//  In POST e non più in GET (?text=...): il testo è l'indirizzo di un
+//  cliente o di un paziente, e l'indirizzo della richiesta finisce nei log
+//  di Cloudflare (e di chiunque altro stia in mezzo); il corpo no.
 //
 //  Proxy verso OpenRouteService (Pelias) tenendo la chiave lato server.
 //  Configura la variabile d'ambiente ORS_KEY nel progetto Pages:
@@ -11,7 +16,9 @@
 import { requireUser, ruoloSezione } from '../_lib/auth.js';
 import { consumaQuota, errore429 } from '../_lib/quota.js';
 
-export async function onRequestGet(context) {
+const MAX_TESTO = 300;
+
+export async function onRequestPost(context) {
   const { request, env } = context;
   const user = await requireUser(request, env);
   if (!user) return json({ error: 'Accesso non autorizzato: effettua il login.' }, 401);
@@ -29,10 +36,13 @@ export async function onRequestGet(context) {
     return json({ error: 'Hai accesso ai trasporti lunghi in sola visualizzazione.' }, 403);
   }
 
-  const url = new URL(request.url);
-  const text = url.searchParams.get('text') || '';
-  const size = url.searchParams.get('size') || '6';
-  if (!text || text.length < 2) return json({ features: [] });
+  let body;
+  try { body = await request.json(); } catch { return json({ error: 'Body non valido.' }, 400); }
+  // `body?.`: il JSON "null" è valido (vedi /api/route).
+  const text = typeof body?.text === 'string' ? body.text.trim() : '';
+  const size = Number.isInteger(body?.size) && body.size >= 1 && body.size <= 20 ? body.size : 6;
+  if (text.length > MAX_TESTO) return json({ error: 'Indirizzo troppo lungo.' }, 400);
+  if (text.length < 2) return json({ features: [] });
   if (!env.ORS_KEY) return json({ error: 'Chiave OpenRouteService non configurata (ORS_KEY).' }, 500);
 
   // Tetto giornaliero per persona: la quota esterna e' di tutto il

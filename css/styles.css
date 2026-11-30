@@ -453,7 +453,6 @@ body:has(.barra-selezione:not([hidden])) .tour-fab{display:none}
    sola: così il filetto e la prima riga del nome stanno alla stessa altezza in
    tutte le card, invece di alzarsi solo su quelle dal nome lungo. */
 .hc-title{font-size:17px;font-weight:800;letter-spacing:-.01em;line-height:1.2;min-height:2.4em}
-.hc-ext{font-weight:600;opacity:.75}
 /* Sezione non autorizzata: resta visibile (così si sa che esiste e a cosa
    chiedere l'accesso) ma si vede a colpo d'occhio che è spenta. */
 .home-card.locked{filter:grayscale(.75);opacity:.5;box-shadow:none}
@@ -941,10 +940,6 @@ tr.str-inattivo td{opacity:.6}
 .an-periodo label{font-size:13px;font-weight:600;color:var(--ink-soft)}
 .an-periodo select{padding:7px 10px}
 .an-periodo-nota{font-size:12.5px;color:var(--ink-soft)}
-.an-nota{margin-top:16px}
-.an-nota .hint{font-size:13px;line-height:1.5}
-.an-lavoro{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--ink-soft)}
-.an-lavoro select{font-weight:400}
 
 /* I centri di costo come card della home: stessa forma (.home-card), con
    sotto il nome il periodo e, per l'amministratore, i pulsanti fuori dalla
@@ -964,22 +959,9 @@ tr.str-inattivo td{opacity:.6}
    tabella, perché le colonne dei numeri devono poter scendere sotto il
    nome quando lo schermo è stretto — e una tabella, lì, si sarebbe
    messa a scorrere di lato. */
-.cc-lista{display:flex;flex-direction:column;gap:10px}
-.cc-riga{display:grid;grid-template-columns:1fr repeat(3,minmax(96px,auto)) auto;gap:14px;align-items:center;
-  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
-.cc-riga:hover{border-color:var(--ink-soft)}
-.cc-riga.chiusa{background:var(--bg)}
-.cc-chi{min-width:0;cursor:pointer}
 .cc-nome{font-weight:600;line-height:1.35;overflow-wrap:anywhere}
-.cc-sotto{color:var(--ink-soft);font-size:12.5px;margin-top:2px}
-.cc-num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .cc-num .e{display:block;font-size:11px;font-weight:700;text-transform:uppercase;
   letter-spacing:.03em;color:var(--ink-soft)}
-.cc-num.entrate b{color:var(--ok)}
-.cc-num.uscite b{color:var(--warn)}
-.cc-num.saldo b{font-size:15.5px}
-.cc-num.saldo.neg b{color:var(--danger)}
-.cc-azioni{display:flex;gap:4px;white-space:nowrap}
 
 /* Il conto di una singola attività: entrate e uscite affiancate, perché
    il senso di quella pagina è il confronto fra le due. */
@@ -991,7 +973,6 @@ tr.str-inattivo td{opacity:.6}
 .cc-voce-nome{font-weight:600;font-size:13.5px;overflow-wrap:anywhere}
 .cc-voce-sotto{color:var(--ink-soft);font-size:12px;margin-top:1px}
 .cc-voce-euro{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-.cc-voce-nota{display:block;font-size:11px;color:var(--ink-soft)}
 .cc-voce-azioni{display:flex;gap:2px}
 .cc-chiusa{display:flex;gap:8px;align-items:flex-start;margin-top:14px;font-size:13px;color:var(--ink-soft)}
 .cc-chiusa input{margin-top:3px;flex:none}
@@ -1060,19 +1041,9 @@ tr.str-inattivo td{opacity:.6}
 /* Da attribuire: la riga è un piccolo modulo, perché il gesto si fa lì
    senza aprire niente — è lo stesso motivo per cui la spunta degli
    impegni sta nell'elenco. */
-.att-lista{display:flex;flex-direction:column;gap:8px;margin-top:10px}
-.att-riga{display:grid;grid-template-columns:1fr 150px auto;gap:12px;align-items:center;
-  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px}
-.att-riga:hover{border-color:var(--ink-soft)}
-.att-chi{min-width:0}
-.att-nome{font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap;overflow-wrap:anywhere}
-.att-sotto{color:var(--ink-soft);font-size:12.5px;margin-top:2px}
-.att-quota input{text-align:right}
 
 /* Il blocco dentro la scheda della fattura: stessa forma dei pagamenti,
    che gli sta appena sopra. */
-.imp-lista{display:flex;flex-direction:column;gap:4px}
-.imp-nuova{display:grid;grid-template-columns:1fr 130px auto;gap:10px;align-items:end;margin-top:12px}
 
 /* ------------------------------------------------------------
    ANALISI — FATTURATO
@@ -1080,13 +1051,10 @@ tr.str-inattivo td{opacity:.6}
    successivo (quanto → da chi → quanto resta da incassare), e affiancarli
    avrebbe invitato a leggerli in ordine sparso.
    ------------------------------------------------------------ */
-.fat-corpo{display:flex;flex-direction:column;gap:18px}
 
 /* La spiegazione sotto ogni riquadro: è parte del dato, non una nota a
    piè di pagina, perché questi numeri finiscono in una relazione e chi li
    legge lì non avrà nessuno accanto a dire come vanno intesi. */
-.fat-spiega{border-top:1px solid var(--line);font-size:12.5px;line-height:1.55;color:var(--ink-soft)}
-.fat-spiega b{color:var(--ink)}
 
 /* I numeri-chiave di un blocco, grandi ma non quanto le stat in cima:
    sono il titolo del riquadro, non il titolo della pagina. */
@@ -1108,33 +1076,17 @@ tr.str-inattivo td{opacity:.6}
 .fat-fascia b{text-align:right;font-variant-numeric:tabular-nums}
 .fat-fascia-n{color:var(--ink-soft);font-size:12px;text-align:right}
 /* Oltre i sei mesi il credito non è più "in attesa": si segnala. */
-.fat-fascia.allarme .fat-fascia-b i{background:var(--danger)}
-.fat-fascia.allarme b{color:var(--danger)}
 
-.fat-sottotitolo{font-weight:700;font-size:13px;margin:4px 0 10px}
-.fat-sotto{display:block;font-size:11.5px;color:var(--ink-soft);margin-top:1px}
-.fat-legenda{display:flex;gap:16px;align-items:center;flex-wrap:wrap;
-  margin-bottom:10px;font-size:12.5px;color:var(--ink-soft)}
 
 /* Le righe dei clienti che, sommate, fanno l'80% del fatturato: sono la
    parte da cui il Comitato dipende davvero, e vanno distinte a colpo
    d'occhio dalla coda. Un filo rosso a sinistra, non un fondo colorato:
    la tabella resta leggibile anche stampata in bianco e nero. */
-.fat-dentro80 td:first-child{box-shadow:inset 3px 0 0 var(--cri-red)}
-.fat-cum{color:var(--ink-soft)}
 
 @media (max-width:900px){
   .cc-colonne{grid-template-columns:1fr}
 }
 @media (max-width:640px){
-  .cc-riga{grid-template-columns:1fr 1fr;row-gap:10px}
-  .cc-chi{grid-column:1/-1}
-  .cc-num{text-align:left}
-  .cc-num.saldo{text-align:right}
-  .cc-azioni{grid-column:2;justify-content:flex-end}
-  .att-riga{grid-template-columns:1fr auto}
-  .att-chi{grid-column:1/-1}
-  .imp-nuova{grid-template-columns:1fr}
   /* Sul telefono l'etichetta della fascia va a capo da sola: tenerla in
      una colonna fissa da 110px lasciava alla barra due centimetri. */
   .fat-fascia{grid-template-columns:1fr auto;row-gap:3px}
@@ -1378,7 +1330,6 @@ p.pt-testo{margin:0 0 8px}
 .pt-patente span{display:flex;flex-direction:column;gap:2px}
 .pt-patente small{font-size:12px;color:var(--ink-soft)}
 .pt-patente small.pt-civile{color:var(--ink);font-weight:600}
-.pt-conferme{display:flex;flex-direction:column;gap:8px}
 .nav-avviso{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--cri-red);color:#fff;font-size:12px;font-weight:700;display:inline-grid;place-items:center}
 .pt-domande{display:flex;flex-direction:column;gap:12px}
 .pt-domanda{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0}

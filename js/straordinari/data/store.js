@@ -5,6 +5,7 @@
 //  si ripete nessun controllo, sarebbe una cortesia all'utente e non una
 //  sicurezza.
 // ============================================================
+import { NON_ELIMINABILE } from '../../lib/ui.js';
 import { mergeImpostazioni, nominativo } from '../calc.js';
 
 function uid() {
@@ -76,7 +77,7 @@ export const dipendenti = {
 
   async remove(id) {
     const sb = await sbClient();
-    const { error } = await sb.from('dipendenti_straordinari').delete().eq('id', id);
+    const { data: tolte, error } = await sb.from('dipendenti_straordinari').delete().eq('id', id).select('id');
     if (error) {
       // on delete restrict: il dipendente ha straordinari registrati. Cancellarlo
       // svuoterebbe il registro dei mesi passati, quindi si disattiva.
@@ -85,6 +86,7 @@ export const dipendenti = {
       }
       throw error;
     }
+    if (!tolte?.length) throw new Error(NON_ELIMINABILE);
   },
 };
 
@@ -174,8 +176,9 @@ export const straordinari = {
 
   async remove(id) {
     const sb = await sbClient();
-    const { error } = await sb.from('straordinari').delete().eq('id', id);
+    const { data: tolte, error } = await sb.from('straordinari').delete().eq('id', id).select('id');
     if (error) throw error;
+    if (!tolte?.length) throw new Error(NON_ELIMINABILE);
   },
 };
 

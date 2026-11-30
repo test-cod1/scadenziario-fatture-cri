@@ -10,7 +10,7 @@ import { onRequestPost as estraiFatturaPost } from '../api/estrai-fattura.js';
 import { onRequestPost as estraiFatturaAttivaPost } from '../api/estrai-fattura-attiva.js';
 import { onRequestPost as creaUtentePost } from '../api/crea-utente.js';
 import { onRequestPost as eliminaUtentePost } from '../api/elimina-utente.js';
-import { onRequestGet as geocodeGet } from '../api/geocode.js';
+import { onRequestPost as geocodePost } from '../api/geocode.js';
 import { onRequestPost as routePost } from '../api/route.js';
 import { onRequestGet as prezzoItaliaGet } from '../api/prezzo-italia.js';
 import { onRequestGet as prezzoEuGet } from '../api/prezzo-eu.js';
@@ -31,7 +31,7 @@ export const ROUTES = {
   '/api/elimina-utente': { POST: eliminaUtentePost },
   // Sezione trasporti: proxy verso OpenRouteService (chiave ORS_KEY lato
   // server) e prezzi carburante ufficiali.
-  '/api/geocode': { GET: geocodeGet },
+  '/api/geocode': { POST: geocodePost },
   '/api/route': { POST: routePost },
   '/api/prezzo-italia': { GET: prezzoItaliaGet },
   '/api/prezzo-eu': { GET: prezzoEuGet },

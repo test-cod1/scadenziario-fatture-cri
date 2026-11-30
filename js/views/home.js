@@ -89,12 +89,7 @@ function cellaConOcchio(card, s, nascosta) {
 }
 
 function cardAperta(s, ruolo) {
-  // Le sezioni "esterne" sono gestionali che vivono su un altro indirizzo:
-  // si aprono in una scheda nuova, così il portale resta dov'era.
-  const esterna = s.tipo === 'esterna';
-  const href = esterna ? s.url : s.home;
-  const card = el(`<a class="home-card" data-sezione="${esc(s.id)}" href="${esc(href)}"
-      ${esterna ? 'target="_blank" rel="noopener noreferrer"' : ''}
+  const card = el(`<a class="home-card" data-sezione="${esc(s.id)}" href="${esc(s.home)}"
       style="--c:${s.colore};--o:${s.ombra}" title="${esc(s.descrizione)}">
     <div class="hc-top">
       <span class="hc-ico">${s.icona}</span>
@@ -103,7 +98,7 @@ function cardAperta(s, ruolo) {
     </div>
     <div class="hc-bot">
       <div class="hc-line"></div>
-      <div class="hc-title">${esc(s.label)}${esterna ? ' <span class="hc-ext" aria-label="si apre in una nuova scheda">↗</span>' : ''}</div>
+      <div class="hc-title">${esc(s.label)}</div>
     </div>
   </a>`);
   return card;

@@ -22,7 +22,4 @@ export const CONFIG = {
     creaUtente: '/api/crea-utente',
     eliminaUtente: '/api/elimina-utente',
   },
-
-  // Soglie (giorni) per gli alert di scadenza in dashboard
-  scadenzeAlert: [7, 15, 30],
 };

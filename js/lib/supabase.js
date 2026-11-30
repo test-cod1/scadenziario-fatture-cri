@@ -114,10 +114,6 @@ function sezioneSolaLettura() {
   return globalThis.document?.body?.dataset.solaLettura || null;
 }
 
-export function inSolaLettura() {
-  return sezioneSolaLettura() !== null;
-}
-
 export const MESSAGGIO_SOLA_LETTURA = 'Hai accesso a questa sezione in sola visualizzazione: non puoi inserire, modificare o cancellare dati.';
 
 function tabellaBloccata(tabella) {

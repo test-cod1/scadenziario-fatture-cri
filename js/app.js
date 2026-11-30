@@ -3,7 +3,7 @@ import { el, clear, esc, confirmDialog } from './lib/ui.js';
 import { SEZIONI, getSezione, ruoloIn, paginaIniziale } from './sezioni.js';
 import { renderLogin, renderResetPassword } from './views/auth.js';
 import { renderHome } from './views/home.js';
-import { renderSezioneVuota, renderSezioneEsterna } from './views/sezioneVuota.js';
+import { renderSezioneVuota } from './views/sezioneVuota.js';
 import { ciSonoModificheNonSalvate } from './lib/uscita.js';
 
 // Le viste dello scadenziario, la pagina utenti e il tour NON si importano
@@ -258,8 +258,6 @@ function renderShell() {
   for (const s of SEZIONI) {
     if (!ruoloIn(currentUser, s.id)) {
       nav.appendChild(el(`<span class="nav-bloccata" title="Non sei autorizzato ad accedere a ${esc(s.label)}"><span class="ic">🔒</span><span class="txt">${esc(s.label)}</span></span>`));
-    } else if (s.tipo === 'esterna') {
-      nav.appendChild(el(`<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer"><span class="ic">${s.emoji}</span><span class="txt">${esc(s.label)}</span></a>`));
     } else {
       nav.appendChild(el(`<a href="${esc(s.home)}" data-nav-sezione="${s.id}"><span class="ic">${s.emoji}</span><span class="txt">${esc(s.label)}</span></a>`));
     }
@@ -543,7 +541,6 @@ async function route() {
     await fn(zona);
   };
   try {
-    if (sezione.tipo === 'esterna') return await disegna(z => renderSezioneEsterna(z, ctx, sezione));
     // La sezione trasporti si carica solo quando la si apre: porta con sé il
     // calcolo dei preventivi, la tabella dei prezzi carburante europei e la
     // stampa, che non servono a chi entra solo nello scadenziario.

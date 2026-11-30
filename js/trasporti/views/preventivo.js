@@ -251,7 +251,7 @@ export async function renderPreventivo(view, id, ctx) {
 
   // ---------------- BINDINGS ----------------
   const $ = (sel) => view.querySelector(sel);
-  bind('#note', v => prev.note = v, 'text');
+  bind('#note', v => prev.note = v);
 
   $('#mezzo').addEventListener('change', e => {
     prev.input.mezzoId = e.target.value;
@@ -697,7 +697,7 @@ export async function renderPreventivo(view, id, ctx) {
       <div class="card-b">${bodyHtml}</div>
     </details>`);
   }
-  function bind(sel, setter, kind) {
+  function bind(sel, setter) {
     const e = view.querySelector(sel); if (!e) return;
     e.addEventListener('input', () => setter(e.value));
   }

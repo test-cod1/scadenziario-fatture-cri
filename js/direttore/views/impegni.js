@@ -10,7 +10,7 @@
 // ============================================================
 import { impegni as store } from '../data/store.js';
 import { LIVELLI, livelloDi, ordina, totali, etichettaScadenza, giorniAllaScadenza, giornoLocale } from '../calc.js';
-import { el, clear, esc, toast, confirmDialog, rendiCliccabile, fmtDate } from '../../lib/ui.js';
+import { el, clear, esc, toast, confirmDialog, rendiCliccabile, fmtDate, puoEliminare } from '../../lib/ui.js';
 
 export async function renderImpegni(view, ctx) {
   // Un "Annulla" rimasto in sospeso vale per la pagina su cui è stato
@@ -145,7 +145,7 @@ export async function renderImpegni(view, ctx) {
       </div>
       <div class="dir-azioni">
         <button class="btn ghost sm" data-mod title="Apri">✏️</button>
-        <button class="btn ghost sm" data-del data-scrive title="Elimina">🗑️</button>
+        ${puoEliminare(ctx, i) ? '<button class="btn ghost sm" data-del data-scrive title="Elimina">🗑️</button>' : ''}
       </div>
     </div>`);
 
@@ -180,7 +180,7 @@ export async function renderImpegni(view, ctx) {
     });
     r.querySelector('[data-mod]').addEventListener('click', () => ctx.go(`#/direttore/impegno/${i.id}`));
     rendiCliccabile(r.querySelector('.dir-corpo'), () => ctx.go(`#/direttore/impegno/${i.id}`));
-    r.querySelector('[data-del]').addEventListener('click', async () => {
+    r.querySelector('[data-del]')?.addEventListener('click', async () => {
       if (!await confirmDialog(`Eliminare «${i.titolo}»? Non resta traccia.`,
         { danger: true, okLabel: 'Elimina' })) return;
       try { await store.remove(i.id); }

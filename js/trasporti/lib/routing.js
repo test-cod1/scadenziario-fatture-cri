@@ -20,10 +20,14 @@ async function authHeaders() {
 // Ritorna [{ label, lon, lat, iso2, iso3, paese, regione }]
 export async function geocode(text, { size = 6 } = {}) {
   if (!text || text.trim().length < 2) return [];
-  const url = `${CONFIG.api.geocode}?text=${encodeURIComponent(text)}&size=${size}`;
+  // In POST: l'indirizzo cercato non finisce nell'URL, e quindi nei log.
   let res;
   try {
-    res = await fetch(url, { headers: await authHeaders() });
+    res = await fetch(CONFIG.api.geocode, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+      body: JSON.stringify({ text, size }),
+    });
   } catch (e) {
     throw new RoutingError('Servizio mappe non raggiungibile.');
   }
@@ -45,12 +49,6 @@ export async function geocode(text, { size = 6 } = {}) {
       regione: p.region || p.macroregion || null,
     };
   }).filter(x => Number.isFinite(x.lon) && Number.isFinite(x.lat));
-}
-
-// Primo candidato (comodo per la sede fissa o autoselezione).
-export async function geocodeFirst(text, opts) {
-  const list = await geocode(text, { ...opts, size: 1 });
-  return list[0] || null;
 }
 
 // ---- Routing: array di coordinate [[lon,lat],...] ----------------------

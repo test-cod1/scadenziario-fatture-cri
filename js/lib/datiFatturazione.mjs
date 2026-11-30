@@ -27,15 +27,6 @@ export const TIPI = [
 const MAX = 200;
 const MAX_NOTE = 1000;
 
-export const CAMPI = [
-  'tipo', 'ragione_sociale', 'partita_iva', 'codice_fiscale',
-  'indirizzo', 'cap', 'comune', 'provincia', 'nazione',
-  'codice_destinatario', 'pec', 'email_amministrazione',
-  'referente', 'telefono',
-  'cig', 'cup', 'split_payment', 'riferimento_ordine',
-  'note', 'privacy',
-];
-
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 // Controllo della partita IVA italiana: undici cifre, l'ultima di controllo.

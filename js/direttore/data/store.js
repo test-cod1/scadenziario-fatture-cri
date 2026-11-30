@@ -4,6 +4,7 @@
 //  permessi li fanno rispettare le RLS: qui non si ripete nessun
 //  controllo, sarebbe una cortesia all'utente e non una sicurezza.
 // ============================================================
+import { NON_ELIMINABILE } from '../../lib/ui.js';
 
 function uid() {
   if (crypto.randomUUID) return crypto.randomUUID();
@@ -108,7 +109,8 @@ export const impegni = {
 
   async remove(id) {
     const sb = await sbClient();
-    const { error } = await sb.from('impegni_direttore').delete().eq('id', id);
+    const { data: tolte, error } = await sb.from('impegni_direttore').delete().eq('id', id).select('id');
     if (error) throw error;
+    if (!tolte?.length) throw new Error(NON_ELIMINABILE);
   },
 };

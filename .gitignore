@@ -4,3 +4,6 @@ node_modules/
 .wrangler/
 backup/
 dist/
+# Dati reali (registri di fatturazione, import): restano in backup/dati-supabase,
+# mai nel repository.
+supabase/*.csv

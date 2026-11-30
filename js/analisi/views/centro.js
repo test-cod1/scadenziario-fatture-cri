@@ -10,7 +10,7 @@
 // ============================================================
 import { caricaTutto, centri as storeCentri, movimenti as storeMovimenti } from '../data/store.js';
 import { vociDi, totaliDi, anni, perAnno, perMese, perCategoria, categorieUsate } from '../calc.js';
-import { el, clear, esc, toast, fmtDate, confirmDialog } from '../../lib/ui.js';
+import { el, clear, esc, toast, fmtDate, confirmDialog, puoEliminare } from '../../lib/ui.js';
 import { fmtEuro } from '../formato.js';
 import { barraPeriodo, intervallo, nomePeriodo } from './periodo.js';
 import { graficoAndamento, graficoCategorie, tabellaAnni, intestazioneAnno, MESI_BREVI, nomeMese } from './grafici.js';
@@ -233,7 +233,7 @@ export async function renderCentro(view, id, ctx) {
       <div class="cc-voce-euro"><b>${esc(fmtEuro(Number(v.importo)))}</b></div>
       <div class="cc-voce-azioni">
         <button class="btn ghost sm" data-mod data-scrive title="Modifica il movimento">✏️</button>
-        <button class="btn ghost sm" data-del data-scrive title="Elimina il movimento">✕</button>
+        ${puoEliminare(ctx, v) ? '<button class="btn ghost sm" data-del data-scrive title="Elimina il movimento">✕</button>' : ''}
       </div>
     </div>`);
 
@@ -244,7 +244,7 @@ export async function renderCentro(view, id, ctx) {
       if (i >= 0) dati.movimenti[i] = agg;
       disegna();
     });
-    r.querySelector('[data-del]').addEventListener('click', async () => {
+    r.querySelector('[data-del]')?.addEventListener('click', async () => {
       if (!await confirmDialog(
         `Eliminare «${titolo}» da ${fmtEuro(Number(v.importo))}? Il movimento non si recupera.`,
         { danger: true, okLabel: 'Elimina' })) return;

@@ -71,12 +71,16 @@ export async function consumaQuota(request, env, endpoint, { bloccaSeNonRisponde
     // Patch non ancora eseguita (404 sulla funzione) o database
     // momentaneamente irraggiungibile: si passa. Vedi il commento in testa.
     if (!res.ok) return nonRisponde(`HTTP ${res.status}`);
-    conteggio = Number(await res.json());
+    conteggio = await res.json();
   } catch (e) {
     return nonRisponde(e?.message || 'errore di rete');
   }
 
-  if (!Number.isFinite(conteggio)) return nonRisponde('risposta non numerica');
+  // consuma_quota restituisce il conteggio appena raggiunto, quindi un intero
+  // da 1 in su. Prima si accettava qualunque cosa diventasse un numero, e
+  // Number(null) vale 0: una risposta vuota passava per «prima chiamata del
+  // giorno» e il tetto non scattava mai, nemmeno con bloccaSeNonRisponde.
+  if (!Number.isInteger(conteggio) || conteggio < 1) return nonRisponde('risposta non valida');
   if (conteggio > limite) return { ok: false, conteggio, limite };
   return { ok: true };
 }

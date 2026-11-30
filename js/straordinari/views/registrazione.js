@@ -8,7 +8,7 @@
 // ============================================================
 import { straordinari } from '../data/store.js';
 import { TIPI, durataOre, parseOre, fmtOre, tipoDi, nominativo, meseDi, festa } from '../calc.js';
-import { el, esc, toast, confirmDialog, todayISO, fmtGiorno } from '../lib/ui.js';
+import { el, esc, toast, confirmDialog, todayISO, fmtGiorno, puoEliminare } from '../lib/ui.js';
 import { collegaOrologio } from '../../lib/orologio.js';
 import { sorvegliaUscita, armaGuardiaIndietro, smettiDiSorvegliare } from '../../lib/uscita.js';
 
@@ -26,7 +26,7 @@ export async function renderRegistrazione(view, id, ctx) {
       <p style="margin-top:18px"><a class="btn primary" href="#/straordinari/registro">📋 Vai al registro</a></p></div>`));
     return;
   }
-  let rec = nuovo ? bozza(ctx) : await straordinari.get(id);
+  let rec = nuovo ? bozza() : await straordinari.get(id);
   // Righe dello stesso dipendente nello stesso giorno: servono all'avviso sui
   // doppioni (la stessa serata registrata due volte è l'errore più comune di
   // un registro compilato in due persone).
@@ -114,7 +114,7 @@ export async function renderRegistrazione(view, id, ctx) {
       ${nuovo ? '' : `<div class="str-meta muted small" data-meta></div>`}
     </div></div>
 
-    ${nuovo ? '' : `<div class="str-elimina" data-scrive>
+    ${nuovo || !puoEliminare(ctx, rec) ? '' : `<div class="str-elimina" data-scrive>
       <button class="btn danger ghost" data-elimina>🗑️ Elimina questa riga</button>
       <span class="muted small">Le ore già registrate si eliminano solo se erano sbagliate: qui si scrive ciò che è stato fatto.</span>
     </div>`}
@@ -301,7 +301,7 @@ export async function renderRegistrazione(view, id, ctx) {
     if (poiNuova) {
       // "Salva e nuova" tiene giorno e tipo (si registra una serata alla
       // volta, di solito con più dipendenti coinvolti) e azzera il resto.
-      rec = { ...bozza(ctx), data: salvata.data, tipo: salvata.tipo };
+      rec = { ...bozza(), data: salvata.data, tipo: salvata.tipo };
       oreAMano = false;
       riempi();
       campi.dipendente.focus();
@@ -346,7 +346,7 @@ export async function renderRegistrazione(view, id, ctx) {
 
 // Riga nuova: il giorno è oggi, perché in centrale si registra a fine turno —
 // la data che altrimenti si ridigita venti volte al mese sempre uguale.
-function bozza(ctx) {
+function bozza() {
   return {
     dipendente_id: '',
     dipendente_nome: '',

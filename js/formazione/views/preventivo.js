@@ -52,7 +52,7 @@ export async function renderPreventivo(view, id, ctx) {
     catch (e) { view.appendChild(el(`<div class="empty-state"><div class="big">⚠️</div><p>Preventivo non trovato: ${esc(e.message)}</p></div>`)); return; }
     prev.righe = prev.righe || [];
   } else {
-    prev = nuovoPreventivo(imp);
+    prev = nuovoPreventivo();
   }
 
   // Un preventivo già scritto ha il suo oggetto: non va sovrascritto dalla
@@ -700,7 +700,7 @@ export async function renderPreventivo(view, id, ctx) {
   sorvegliaUscita(editor, () => sporco);
 }
 
-function nuovoPreventivo(imp) {
+function nuovoPreventivo() {
   return {
     cliente: '', cliente_indirizzo: '', cliente_cf: '',
     referente: '', referente_email: '', referente_telefono: '',

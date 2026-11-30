@@ -82,7 +82,7 @@ export function renderResetPassword(app, onDone, { invite = false, obbligatorio 
   const wrap = el(`<div class="login-wrap"><div class="login">
     ${BRAND}
     <div class="banner ok" style="margin-bottom:18px"><div class="bi">🔒</div><div><b>${esc(title)}</b><div class="small">${esc(sub)}</div></div></div>
-    ${campoPassword('pw1', 'Nuova password', 'almeno 6 caratteri', 'new-password')}
+    ${campoPassword('pw1', 'Nuova password', 'almeno 10 caratteri', 'new-password')}
     ${campoPassword('pw2', 'Conferma password', 'ripeti la password', 'new-password')}
     <button class="btn primary" id="save" style="width:100%;justify-content:center;margin-top:6px">${invite || obbligatorio ? 'Crea password e accedi' : 'Salva nuova password'}</button>
     <div id="err" style="color:var(--danger);font-size:13px;margin-top:12px;text-align:center"></div>
@@ -95,7 +95,7 @@ export function renderResetPassword(app, onDone, { invite = false, obbligatorio 
     err.textContent = '';
     const pw1 = wrap.querySelector('#pw1').value;
     const pw2 = wrap.querySelector('#pw2').value;
-    if (pw1.length < 6) { err.textContent = 'La password deve avere almeno 6 caratteri.'; return; }
+    if (pw1.length < 10) { err.textContent = 'La password deve avere almeno 10 caratteri: il nome per accedere è noto a tutti, la password deve reggere da sola.'; return; }
     if (pw1 !== pw2) { err.textContent = 'Le due password non coincidono.'; return; }
     const btn = wrap.querySelector('#save'); const old = btn.innerHTML;
     btn.disabled = true; btn.innerHTML = '<span class="spinner sm"></span> Salvataggio…';

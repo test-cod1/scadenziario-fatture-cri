@@ -10,16 +10,25 @@
 //  Nessun login e nessun codice nel link: il link è uno per tutti. Per
 //  questo l'endpoint non legge mai niente dal database se non per contare,
 //  risponde solo «ok» o l'errore, e mette due tetti agli invii:
-//   - per mittente (impronta dell'IP, mai l'IP in chiaro): abbastanza per
-//     chi sbaglia e rimanda e per una serata in sede, dove tutti escono
-//     dalla stessa Wi-Fi con lo stesso indirizzo, non per chi vuole
-//     riempire la tabella;
+//   - per mittente (impronta dell'IP, mai l'IP in chiaro; per IPv6 il
+//     blocco /64, come gli altri endpoint pubblici, vedi _lib/limiti.js):
+//     abbastanza per chi sbaglia e rimanda e per una serata in sede, dove
+//     tutti escono dalla stessa Wi-Fi con lo stesso indirizzo, non per chi
+//     vuole riempire la tabella;
 //   - per giorno, su tutti: se qualcuno aggira il primo, il danno resta
 //     contenuto.
+//  I tetti si contano col contatore atomico di _lib/limiti.js
+//  (consuma_limite_anonimo): contare le righe e poi inserire lasciava
+//  passare insieme tutti gli invii arrivati nello stesso istante. Se il
+//  contatore non risponde si ripiega sul conteggio delle righe salvate.
+//  Manca una verifica «umana» (Turnstile o simili): servono delle chiavi.
 //
 //  Quando il volontario risponde «No, mi serve supporto» la richiesta si
 //  salva lo stesso, e parte un'email di avviso alla segreteria (stesso
-//  servizio dei promemoria). Se l'email non parte la richiesta resta
+//  servizio dei promemoria), ma solo per la prima richiesta di supporto di
+//  ogni mittente nell'ora: le altre si salvano senza email, così chi
+//  rimanda il modulo in ciclo non riempie la casella della segreteria né
+//  la quota del servizio email. Se l'email non parte la richiesta resta
 //  salvata: il portale la mostra comunque come «serve supporto».
 //
 //  Secret: SUPABASE_SERVICE_ROLE_KEY (la tabella non ha policy per gli
@@ -30,6 +39,7 @@
 
 import { SUPABASE_URL } from '../_lib/auth.js';
 import { inviaEmail } from '../_lib/promemoria.js';
+import { consumaLimite, improntaIp } from '../_lib/limiti.js';
 import { controllaRichiesta, documentiMancanti, tipoRichiesta } from '../../js/lib/patenti.mjs';
 
 // A chi arriva l'avviso delle richieste di supporto.
@@ -40,6 +50,7 @@ export const EMAIL_SUPPORTO = 'jacopo.ravaioli@liguria.cri.it';
 // per tutti. Il tetto giornaliero e il campo trappola restano.
 export const MAX_PER_MITTENTE = 15;    // nell'ultima ora
 export const MAX_AL_GIORNO = 300;      // nelle ultime 24 ore, da tutti
+export const EMAIL_PER_MITTENTE = 1;   // email di supporto, nell'ora
 const MAX_CORPO = 4000;
 
 export async function onRequestPost(context) {
@@ -80,14 +91,24 @@ export async function onRequestPost(context) {
   };
 
   try {
-    const ipHash = await impronta(request.headers.get('CF-Connecting-IP') || '', key);
+    // Stessa impronta degli altri endpoint pubblici: per IPv4 è identica a
+    // quella di prima (le righe già salvate restano confrontabili), per IPv6
+    // conta il blocco /64 e non il singolo indirizzo.
+    const ipHash = await improntaIp(request, key);
     const ora = Date.now();
     const unOraFa = new Date(ora - 3600e3).toISOString();
     const ieri = new Date(ora - 86400e3).toISOString();
-    if (await conta(`ip_hash=eq.${ipHash}&created_at=gte.${unOraFa}`) >= MAX_PER_MITTENTE) {
+    // Oltre il tetto? Lo dice il contatore atomico; se non risponde, il
+    // conteggio delle righe salvate (non atomico, ma meglio di nessun tetto).
+    const oltre = async (chiave, massimo, secondi, filtri) => {
+      const limite = await consumaLimite(env, chiave, massimo, secondi);
+      if (!limite.nonRisponde) return !limite.ok;
+      return await conta(filtri) >= massimo;
+    };
+    if (await oltre(`patenti:${ipHash}`, MAX_PER_MITTENTE, 3600, `ip_hash=eq.${ipHash}&created_at=gte.${unOraFa}`)) {
       return json({ error: 'Hai già inviato diverse richieste: riprova fra un\'ora.' }, 429);
     }
-    if (await conta(`created_at=gte.${ieri}`) >= MAX_AL_GIORNO) {
+    if (await oltre('patenti:giorno', MAX_AL_GIORNO, 86400, `created_at=gte.${ieri}`)) {
       return json({ error: 'Il modulo ha ricevuto troppe richieste oggi: riprova domani o scrivi alla segreteria.' }, 429);
     }
     await db('richieste_patenti', {
@@ -95,7 +116,11 @@ export async function onRequestPost(context) {
       headers: { Prefer: 'return=minimal' },
       body: JSON.stringify({ ...esito.dati, ip_hash: ipHash }),
     });
-    if (corpo.supporto === true) {
+    // Email solo alla prima richiesta di supporto del mittente nell'ora. Se
+    // il contatore non risponde si manda: un avviso in più è meglio di uno
+    // perso.
+    if (corpo.supporto === true
+        && (await consumaLimite(env, `patenti-supporto:${ipHash}`, EMAIL_PER_MITTENTE, 3600)).ok) {
       // L'email non deve far fallire né rallentare la risposta al
       // volontario: su Cloudflare prosegue dopo la risposta (waitUntil).
       const avviso = inviaEmail(env, emailSupporto(esito.dati, env, request))
@@ -136,15 +161,6 @@ export function emailSupporto(dati, env = {}, request = null) {
       <ul>${mancanti.map(m => `<li>${e(m)}</li>`).join('')}</ul>
       <p><a href="${e(link)}">Apri le richieste di supporto nel portale</a></p>`,
   };
-}
-
-// SHA-256 dell'IP con un sale segreto: due invii dallo stesso indirizzo
-// hanno la stessa impronta, ma dall'impronta non si risale all'indirizzo.
-// Il sale è un pezzo della chiave di servizio, che non esce dal server.
-export async function impronta(ip, segreto) {
-  const dati = new TextEncoder().encode(`${segreto.slice(-24)}|${ip}`);
-  const h = await crypto.subtle.digest('SHA-256', dati);
-  return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
 }
 
 function json(dati, status = 200) {

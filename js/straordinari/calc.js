@@ -80,7 +80,6 @@ export function meseCorrente() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 export function meseDi(dataISO) { return String(dataISO || '').slice(0, 7); }
-export function primoGiorno(mese) { return `${mese}-01`; }
 export function ultimoGiorno(mese) {
   const [y, m] = mese.split('-').map(Number);
   return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);

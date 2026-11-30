@@ -9,6 +9,7 @@
 //  riguardi. Entrate e uscite di un'attività stanno in
 //  `movimenti_analisi`, scritte qui.
 // ============================================================
+import { NON_ELIMINABILE } from '../../lib/ui.js';
 
 async function sbClient() { const { getSupabase } = await import('../../lib/supabase.js'); return getSupabase(); }
 
@@ -179,8 +180,9 @@ export const movimenti = {
 
   async remove(id) {
     const sb = await sbClient();
-    const { error } = await sb.from('movimenti_analisi').delete().eq('id', id);
+    const { data: tolte, error } = await sb.from('movimenti_analisi').delete().eq('id', id).select('id');
     if (error) throw error;
+    if (!tolte?.length) throw new Error(NON_ELIMINABILE);
   },
 };
 

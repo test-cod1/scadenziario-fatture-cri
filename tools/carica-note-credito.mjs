@@ -1,7 +1,7 @@
 // ============================================================
 //  REGISTRA LE NOTE DI CREDITO EMESSE
-//  Uso:  npm run note-credito -- supabase/note-<data>.csv
-//        npm run note-credito -- supabase/note-<data>.csv --applica
+//  Uso:  npm run note-credito -- backup/dati-supabase/note-<data>.csv
+//        npm run note-credito -- backup/dati-supabase/note-<data>.csv --applica
 //
 //  Il CSV ha una riga per ogni STORNO, non per ogni nota: una nota di
 //  credito può stornare più fatture insieme (nel registro 2026 la n.114 ne
@@ -35,8 +35,8 @@ if (!NOME) {
   console.error(`
 Manca il file delle note di credito.
 
-    npm run note-credito -- supabase/note-<data>.csv
-    npm run note-credito -- supabase/note-<data>.csv --applica
+    npm run note-credito -- backup/dati-supabase/note-<data>.csv
+    npm run note-credito -- backup/dati-supabase/note-<data>.csv --applica
 
   Una riga per storno, colonne riconosciute dal nome:
     N. nota ; Data (gg/mm/aaaa) ; N. fattura stornata ; Importo storno ; Causale

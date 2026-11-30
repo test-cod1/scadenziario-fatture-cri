@@ -8,7 +8,7 @@
 // ============================================================
 import { dipendenti as store, straordinari } from '../data/store.js';
 import { nominativo, fmtOre, meseCorrente, oreConSegno } from '../calc.js';
-import { el, clear, esc, toast, confirmDialog, openModal } from '../lib/ui.js';
+import { el, clear, esc, toast, confirmDialog, openModal, puoEliminare } from '../lib/ui.js';
 
 export async function renderDipendenti(view, ctx) {
   // Ore del mese in corso accanto a ogni nome: l'anagrafica è anche il posto
@@ -51,14 +51,14 @@ export async function renderDipendenti(view, ctx) {
         <td style="white-space:nowrap;text-align:right">
           <button class="btn ghost sm" data-mod data-scrive title="Modifica">✏️</button>
           <button class="btn ghost sm" data-attiva data-scrive title="${a.attivo ? 'Disattiva' : 'Riattiva'}">${a.attivo ? '🚫' : '↩️'}</button>
-          <button class="btn ghost sm" data-del data-scrive title="Elimina">🗑️</button>
+          ${puoEliminare(ctx, a) ? '<button class="btn ghost sm" data-del data-scrive title="Elimina">🗑️</button>' : ''}
         </td>
       </tr>`);
       tr.querySelector('[data-mod]').addEventListener('click', () => scheda(a));
       tr.querySelector('[data-attiva]').addEventListener('click', async () => {
         await salva({ ...a, attivo: !a.attivo }, a.attivo ? 'Dipendente disattivato' : 'Dipendente riattivato');
       });
-      tr.querySelector('[data-del]').addEventListener('click', async () => {
+      tr.querySelector('[data-del]')?.addEventListener('click', async () => {
         if (!await confirmDialog(`Eliminare ${nominativo(a)} dall'elenco?`, { danger: true, okLabel: 'Elimina' })) return;
         try { await store.remove(a.id); }
         catch (e) { toast(e.message, 'err'); return; }

@@ -88,7 +88,21 @@ const TYPES = {
   '.webp': 'image/webp',
 };
 
+// Un indirizzo malformato ("/%E0%A4%A", un Host che non è un nome) faceva
+// lanciare un'eccezione dentro il gestore async, che nessuno raccoglieva:
+// con le versioni recenti di Node una promessa rifiutata e non gestita
+// chiude il processo, e una sola richiesta spegneva il server.
 const server = http.createServer(async (req, res) => {
+  try {
+    await gestisci(req, res);
+  } catch {
+    if (res.headersSent) { res.destroy(); return; }
+    res.writeHead(400, { 'Content-Type': 'text/plain' });
+    res.end('Bad request');
+  }
+});
+
+async function gestisci(req, res) {
   if (!hostAmmesso(req.headers.host)) { res.writeHead(403, { 'Content-Type': 'text/plain' }); return res.end('Forbidden'); }
   const u = new URL(req.url, `http://${req.headers.host}`);
 
@@ -121,7 +135,7 @@ const server = http.createServer(async (req, res) => {
     }, HEADER_SICUREZZA));
     res.end(data);
   });
-});
+}
 Promise.all([import('./js/lib/securityHeaders.mjs'), import('./functions/_lib/rotte.js')]).then(([{ HEADER_SICUREZZA: h }, rotte]) => {
   HEADER_SICUREZZA = h;
   ROTTE = rotte;
@@ -152,6 +166,12 @@ if (!globalThis.caches) {
   globalThis.caches = { default: { match: async () => undefined, put: async () => {} } };
 }
 
+// L'indirizzo della connessione, senza il prefisso "::ffff:" che Node mette
+// agli IPv4 quando ascolta anche in IPv6.
+function indirizzoClient(req) {
+  return String(req.socket?.remoteAddress || '').replace(/^::ffff:(?=\d+\.\d+\.\d+\.\d+$)/, '');
+}
+
 function leggiCorpo(req) {
   return new Promise((res) => {
     const pezzi = [];
@@ -176,6 +196,11 @@ async function apiFunction(req, res, pathname) {
   // standard vuole stringhe.
   const headers = {};
   for (const [k, v] of Object.entries(req.headers)) headers[k] = Array.isArray(v) ? v.join(', ') : v;
+  // In produzione CF-Connecting-IP lo scrive Cloudflare e il client non può
+  // cambiarlo; qui arrivava così come lo mandava il client, che cambiandolo a
+  // ogni richiesta azzerava i limiti per indirizzo degli endpoint pubblici.
+  // Vale l'indirizzo vero della connessione (Node dà i nomi in minuscolo).
+  headers['cf-connecting-ip'] = indirizzoClient(req);
   const request = new Request(`http://localhost:${PORT}${req.url}`, { method: req.method, headers, body: corpo });
 
   try {

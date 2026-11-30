@@ -8,7 +8,7 @@
 // ============================================================
 import { impegni as store } from '../data/store.js';
 import { LIVELLI, livelloDi, etichettaScadenza, punteggio } from '../calc.js';
-import { el, esc, toast, confirmDialog, fmtDate, fmtDateTime } from '../../lib/ui.js';
+import { el, esc, toast, confirmDialog, fmtDate, fmtDateTime, puoEliminare } from '../../lib/ui.js';
 import { sorvegliaUscita, armaGuardiaIndietro } from '../../lib/uscita.js';
 
 const BOZZA = {
@@ -110,7 +110,7 @@ export async function renderImpegno(view, id, ctx, data) {
     </div></div>
 
     ${nuovo ? '' : `<div class="str-elimina">
-      <button class="btn danger ghost" data-elimina data-scrive>🗑️ Elimina questo impegno</button>
+      ${puoEliminare(ctx, rec) ? '<button class="btn danger ghost" data-elimina data-scrive>🗑️ Elimina questo impegno</button>' : ''}
       <span class="muted small" data-meta></span>
     </div>`}
   </div>`);

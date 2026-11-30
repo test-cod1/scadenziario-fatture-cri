@@ -21,7 +21,7 @@
 //  In ogni caso, i dati del destinatario restano COPIATI dentro ogni
 //  preventivo: correggere una scheda qui non cambia i documenti già mandati.
 // ============================================================
-import { el, clear, esc, toast, confirmDialog, openModal } from './ui.js';
+import { el, clear, esc, toast, confirmDialog, openModal, puoEliminare } from './ui.js';
 
 // Tutte le parole che questo file stampa. Averle elencate serve al controllo
 // qui sotto: aggiungerne una senza darla a una delle due sezioni finirebbe
@@ -47,7 +47,8 @@ export function creaRubrica({ clienti, testi }) {
   // I pulsanti che scrivono (nuovo, modifica, elimina, il «Salva» della
   // scheda) sono marcati data-scrive: in sola visualizzazione li nasconde il
   // CSS, e la scheda si apre ancora, solo da leggere.
-  async function renderRubrica(view) {
+  // `ctx` (utente e ruolo nella sezione) decide se mostrare il cestino.
+  async function renderRubrica(view, ctx) {
     const elenco = await clienti.list();
 
     view.appendChild(el(`<div class="page-head">
@@ -86,12 +87,12 @@ export function creaRubrica({ clienti, testi }) {
           <td>${esc(c.referente || '—')}${c.referente_telefono ? `<div class="mini">${esc(c.referente_telefono)}</div>` : ''}</td>
           <td style="white-space:nowrap;text-align:right">
             <button class="btn ghost sm" data-mod data-scrive title="Modifica">✎</button>
-            <button class="btn ghost sm" data-del data-scrive title="Elimina">🗑️</button>
+            ${puoEliminare(ctx, c) ? '<button class="btn ghost sm" data-del data-scrive title="Elimina">🗑️</button>' : ''}
           </td>
         </tr>`);
         tr.addEventListener('click', (e) => { if (!e.target.closest('button')) apriScheda(c); });
         tr.querySelector('[data-mod]').addEventListener('click', () => apriScheda(c));
-        tr.querySelector('[data-del]').addEventListener('click', async () => {
+        tr.querySelector('[data-del]')?.addEventListener('click', async () => {
           if (!await confirmDialog(`Togliere "${c.nome}" dalla rubrica? I preventivi già fatti non cambiano.`,
             { danger: true, okLabel: 'Elimina' })) return;
           try {

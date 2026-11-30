@@ -114,7 +114,7 @@ prova('le chiamate /api/ non passano mai dalla cache', async () => {
   await installa();
   let intercettata = false;
   handlers.fetch({
-    request: { method: 'GET', url: `${ORIGINE}/api/geocode?text=x`, mode: 'cors' },
+    request: { method: 'GET', url: `${ORIGINE}/api/prezzo-italia?carburante=gasolio`, mode: 'cors' },
     respondWith: () => { intercettata = true; },
   });
   falso(intercettata, 'una risposta di rete vecchia al posto di quella vera sarebbe peggio di un errore');

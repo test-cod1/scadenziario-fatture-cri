@@ -6,6 +6,7 @@
 //  controllo di permessi da ripetere, sarebbe una cortesia all'utente, non
 //  una sicurezza.
 // ============================================================
+import { NON_ELIMINABILE } from '../../lib/ui.js';
 import { mergeImpostazioni } from '../calc.js';
 
 // La colonna id è un uuid: il ripiego deve produrne uno valido, altrimenti il
@@ -235,8 +236,9 @@ export const clienti = {
 
   async remove(id) {
     const sb = await sbClient();
-    const { error } = await sb.from('clienti_formazione').delete().eq('id', id);
+    const { data: tolte, error } = await sb.from('clienti_formazione').delete().eq('id', id).select('id');
     if (error) throw error;
+    if (!tolte?.length) throw new Error(NON_ELIMINABILE);
   },
 };
 

@@ -21,15 +21,25 @@
 //  Nome sbagliato, password sbagliata o nome condiviso da due account danno
 //  la stessa identica risposta.
 //
+//  Anche i TEMPI non devono distinguere: un nome inesistente si fermava
+//  subito, uno esistente aspettava il login di Supabase, e cronometrando le
+//  risposte si capiva chi ha un account. Ogni risposta che non sia un
+//  accesso riuscito dura almeno DURATA_MINIMA_MS (vedi onRequestPost).
+//
 //  Limiti (functions/_lib/limiti.js): tentativi per indirizzo e per nome.
 //  Il login passa da qui, quindi i limiti di Supabase «per indirizzo» vedono
 //  l'indirizzo del Worker e non quello di chi prova: i nostri li sostituiscono.
+//  Quello per nome conta solo i tentativi FALLITI (prima contava anche quelli
+//  riusciti, e scattava prima di guardare la password). Il recupero ha un
+//  limite per indirizzo e uno per nome: da tanti indirizzi non si può far
+//  partire una raffica di email verso la stessa persona, consumando la quota
+//  email di Supabase.
 //
 //  Secret: SUPABASE_SERVICE_ROLE_KEY (per leggere gli utenti di Auth).
 // ============================================================
 
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../_lib/auth.js';
-import { consumaLimite, improntaIp } from '../_lib/limiti.js';
+import { consumaLimite, leggiLimite, improntaIp } from '../_lib/limiti.js';
 import { normalizzaNome } from '../../js/lib/nomeAccesso.mjs';
 
 const MAX_CORPO = 2000;
@@ -39,13 +49,43 @@ const TROPPI = 'Troppi tentativi, riprova tra qualche minuto.';
 
 // Tentativi ammessi: per indirizzo (chiunque provi da lì) e per nome (chi
 // prova a indovinare la password di una persona da tanti indirizzi).
+//  - accessoPerNome: tentativi FALLITI; si legge prima di provare e si
+//    incrementa solo dopo un fallimento.
+//  - rafficaPerNome: tutti i tentativi, contati prima di provare, su una
+//    finestra breve. Serve perché lettura e incremento del limite per nome
+//    non sono un'operazione sola: senza, tanti tentativi lanciati nello
+//    stesso istante da indirizzi diversi leggerebbero tutti «sotto il
+//    limite». Chi la fa scattare blocca il nome per un minuto, non un'ora.
 export const LIMITI_ACCESSO = {
   accessoPerIp: { massimo: 10, secondi: 15 * 60 },
   accessoPerNome: { massimo: 10, secondi: 60 * 60 },
+  rafficaPerNome: { massimo: 5, secondi: 60 },
   recuperoPerIp: { massimo: 5, secondi: 60 * 60 },
+  recuperoPerNome: { massimo: 3, secondi: 60 * 60 },
 };
 
+// Durata minima delle risposte che non sono un accesso riuscito. Copre con
+// margine la ricerca del nome più il login di Supabase (qualche centinaio di
+// millisecondi): nome inesistente, password sbagliata, recupero per un nome
+// che c'è o che non c'è rispondono tutti dopo lo stesso tempo.
+export const DURATA_MINIMA_MS = 1500;
+
+// Le risposte con la sessione: sono le sole che non aspettano.
+const ACCESSI_RIUSCITI = new WeakSet();
+
 export async function onRequestPost(context) {
+  const inizio = Date.now();
+  const res = await gestisci(context);
+  if (!ACCESSI_RIUSCITI.has(res)) {
+    // Le prove la abbassano dal contesto, per non aspettare a ogni chiamata.
+    const minima = Number.isFinite(context.durataMinimaMs) ? context.durataMinimaMs : DURATA_MINIMA_MS;
+    const resta = minima - (Date.now() - inizio);
+    if (resta > 0) await new Promise(r => setTimeout(r, resta));
+  }
+  return res;
+}
+
+async function gestisci(context) {
   const { request, env } = context;
   if (!env.SUPABASE_SERVICE_ROLE_KEY) return json({ error: 'Accesso per nome non disponibile: usa l\'email.' }, 503);
 
@@ -61,13 +101,23 @@ export async function onRequestPost(context) {
   if (!cercato || cercato.length > 120) return recupero ? json({ ok: true, messaggio: RECUPERO_OK }) : json({ error: NON_TROVATO }, 401);
 
   const ip = await improntaIp(request, env.SUPABASE_SERVICE_ROLE_KEY);
+  const perNome = LIMITI_ACCESSO.accessoPerNome;
+  const chiaveNome = `accesso-nome:nome:${cercato}`;
+  // Un tentativo fallito, per nome inesistente o password sbagliata: conta
+  // per il limite del nome, e la risposta è la stessa nei due casi.
+  const fallimento = async () => {
+    await consumaLimite(env, chiaveNome, perNome.massimo, perNome.secondi);
+    return json({ error: NON_TROVATO }, 401);
+  };
   if (recupero) {
-    const { massimo, secondi } = LIMITI_ACCESSO.recuperoPerIp;
-    if (!(await consumaLimite(env, `recupero-nome:${ip}`, massimo, secondi)).ok) return json({ error: TROPPI }, 429);
+    const perIp = LIMITI_ACCESSO.recuperoPerIp, recNome = LIMITI_ACCESSO.recuperoPerNome;
+    if (!(await consumaLimite(env, `recupero-nome:${ip}`, perIp.massimo, perIp.secondi)).ok) return json({ error: TROPPI }, 429);
+    if (!(await consumaLimite(env, `recupero-nome:nome:${cercato}`, recNome.massimo, recNome.secondi)).ok) return json({ error: TROPPI }, 429);
   } else {
-    const perIp = LIMITI_ACCESSO.accessoPerIp, perNome = LIMITI_ACCESSO.accessoPerNome;
+    const perIp = LIMITI_ACCESSO.accessoPerIp, raffica = LIMITI_ACCESSO.rafficaPerNome;
     if (!(await consumaLimite(env, `accesso-nome:ip:${ip}`, perIp.massimo, perIp.secondi)).ok) return json({ error: TROPPI }, 429);
-    if (!(await consumaLimite(env, `accesso-nome:nome:${cercato}`, perNome.massimo, perNome.secondi)).ok) return json({ error: TROPPI }, 429);
+    if (!(await consumaLimite(env, `accesso-nome:raffica:${cercato}`, raffica.massimo, raffica.secondi)).ok) return json({ error: TROPPI }, 429);
+    if (await leggiLimite(env, chiaveNome, perNome.secondi) >= perNome.massimo) return json({ error: TROPPI }, 429);
   }
 
   const base = env.SUPABASE_URL || SUPABASE_URL;
@@ -82,20 +132,21 @@ export async function onRequestPost(context) {
 
   if (recupero) {
     if (email) {
+      // Dopo la risposta (waitUntil), come l'email di patenti.js: l'invio
+      // non allunga i tempi di chi ha un account rispetto a chi no.
       const redirect = new URL(request.url).origin + '/';
-      try {
-        const res = await fetch(`${base}/auth/v1/recover?redirect_to=${encodeURIComponent(redirect)}`, {
-          method: 'POST',
-          headers: { apikey: anonKey, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email }),
-        });
-        if (!res.ok) console.error('[email-accesso] recupero non inviato:', res.status);
-      } catch (e) { console.error('[email-accesso] recupero non inviato:', e.message); }
+      const invio = fetch(`${base}/auth/v1/recover?redirect_to=${encodeURIComponent(redirect)}`, {
+        method: 'POST',
+        headers: { apikey: anonKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      }).then(res => { if (!res.ok) console.error('[email-accesso] recupero non inviato:', res.status); })
+        .catch(e => console.error('[email-accesso] recupero non inviato:', e.message));
+      if (typeof context.waitUntil === 'function') context.waitUntil(invio); else await invio;
     }
     return json({ ok: true, messaggio: RECUPERO_OK });
   }
 
-  if (!email) return json({ error: NON_TROVATO }, 401);
+  if (!email) return fallimento();
   let res;
   try {
     // Lo user agent di chi accede, non quello del Worker: la sessione lo
@@ -113,12 +164,14 @@ export async function onRequestPost(context) {
     return json({ error: 'Accesso non riuscito: riprova tra poco.' }, 502);
   }
   if (res.status === 429) return json({ error: TROPPI }, 429);
-  if (!res.ok) return json({ error: NON_TROVATO }, 401);
+  if (!res.ok) return fallimento();
   const sessione = await res.json().catch(() => null);
   if (!sessione?.access_token || !sessione?.refresh_token) return json({ error: 'Accesso non riuscito: riprova tra poco.' }, 502);
   // Al browser solo i due token: con questi supabase-js ricostruisce la
   // sessione (setSession). L'email la rilegge lui dal proprio account.
-  return json({ access_token: sessione.access_token, refresh_token: sessione.refresh_token });
+  const ok = json({ access_token: sessione.access_token, refresh_token: sessione.refresh_token });
+  ACCESSI_RIUSCITI.add(ok);
+  return ok;
 }
 
 // L'email dell'account che ha quel nome, oppure null (anche quando due

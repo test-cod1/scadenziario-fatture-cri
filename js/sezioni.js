@@ -7,11 +7,6 @@
 //
 //  tipo:
 //    'interna' → la sezione vive dentro questo portale, su #/<id>/...
-//    'esterna' → la card apre un altro gestionale già online (url); il
-//                permesso continua a essere gestito da qui, ma i dati stanno
-//                a casa loro. Al momento nessuna sezione lo usa: i trasporti
-//                lunghi, che erano l'unico caso, sono stati assorbiti nel
-//                portale.
 // ============================================================
 import { ID_SEZIONI } from './sezioniIds.js';
 
@@ -316,17 +311,3 @@ export function ruoloIn(user, sezioneId) {
   return user.sezioni?.[sezioneId] || null;
 }
 
-// Vera per chi ha la sezione in sola visualizzazione. Il super admin non lo
-// è mai: per lui ruoloIn() risponde sempre 'admin'.
-export function soloVisualizzazione(user, sezioneId) {
-  return ruoloIn(user, sezioneId) === 'lettore';
-}
-
-export function puoAccedere(user, sezioneId) {
-  return ruoloIn(user, sezioneId) !== null;
-}
-
-// Sezioni a cui l'utente ha effettivamente accesso, nell'ordine dell'elenco.
-export function sezioniAutorizzate(user) {
-  return SEZIONI.filter(s => puoAccedere(user, s.id));
-}

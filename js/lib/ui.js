@@ -209,6 +209,24 @@ export function rendiCliccabile(elx, handler, ruolo = 'button') {
   });
 }
 
+// ---------- Chi può eliminare una riga ----------
+// La regola vera è nelle policy del database (patch-2026-11-30-sicurezza.sql):
+// elimina l'admin della sezione; l'operatore solo le righe che ha inserito
+// lui, nei primi 15 minuti. Qui serve solo a non mostrare un cestino che il
+// database rifiuterebbe. `campoAutore` è 'autore_id' per le idee del Direttore.
+export const MINUTI_PER_RIPENSARCI = 15;
+export function puoEliminare(ctx, riga, campoAutore = 'created_by') {
+  const ruolo = ctx?.user?.ruolo;
+  if (ruolo === 'admin') return true;
+  if (ruolo !== 'operatore' || !riga) return false;
+  if (!ctx.user.id || riga[campoAutore] !== ctx.user.id) return false;
+  const creata = Date.parse(riga.created_at);
+  return Number.isFinite(creata) && Date.now() - creata < MINUTI_PER_RIPENSARCI * 60000;
+}
+// Il messaggio quando il database ha rifiutato (la DELETE non dà errore: non
+// trova righe). Le store chiedono indietro l'id per accorgersene.
+export const NON_ELIMINABILE = `Eliminazione non consentita: può eliminare l'admin della sezione, oppure chi ha inserito la riga nei primi ${MINUTI_PER_RIPENSARCI} minuti.`;
+
 // ---------- debounce ----------
 export function debounce(fn, ms = 300) {
   let t;
