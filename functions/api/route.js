@@ -53,7 +53,7 @@ export async function onRequestPost(context) {
 
   let res;
   try {
-    res = await fetch('https://api.openrouteservice.org/v2/directions/driving-car/geojson', {
+    res = await fetch('https://api.heigit.org/openrouteservice/v2/directions/driving-car/geojson', {
       method: 'POST',
       headers: {
         'Authorization': env.ORS_KEY,

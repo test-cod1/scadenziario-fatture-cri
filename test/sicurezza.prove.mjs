@@ -157,7 +157,7 @@ async function cercaIndirizzo(corpo, { ruolo = 'operatore', token = 't' } = {}) 
     if (u.startsWith('https://db.finto/auth/v1/user')) return new Response('{"id":"u1"}', { status: 200 });
     if (u.startsWith('https://db.finto/rest/v1/rpc/ruolo_sezione')) return new Response(JSON.stringify(ruolo), { status: 200 });
     if (u.startsWith('https://db.finto/rest/v1/rpc/consuma_quota')) return new Response('1', { status: 200 });
-    if (u.startsWith('https://api.openrouteservice.org/')) { ors.push(new URL(u)); return new Response('{"features":[]}', { status: 200 }); }
+    if (u.startsWith('https://api.heigit.org/pelias/')) { ors.push(new URL(u)); return new Response('{"features":[]}', { status: 200 }); }
     throw new Error('chiamata inattesa: ' + u);
   };
   try {

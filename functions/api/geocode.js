@@ -50,7 +50,7 @@ export async function onRequestPost(context) {
   const quota = await consumaQuota(request, env, 'geocode');
   if (!quota.ok) return json(errore429('geocode', quota), 429);
 
-  const api = new URL('https://api.openrouteservice.org/geocode/search');
+  const api = new URL('https://api.heigit.org/pelias/v1/search');
   api.searchParams.set('text', text);
   api.searchParams.set('size', size);
   // Filtro RIGIDO sui Paesi europei: per Pelias boundary.country esclude
