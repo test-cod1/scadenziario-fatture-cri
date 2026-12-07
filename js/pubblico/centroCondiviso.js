@@ -122,6 +122,9 @@ function disegnaPagina(centro, movimenti, lettoIl) {
     }
 
     clear(colonne);
+    // Come nel portale: un centro di sole uscite non ha l'elenco dei movimenti.
+    colonne.hidden = !conEntrate && movimenti.length > 0;
+    if (colonne.hidden) return;
     colonne.classList.toggle('solo', !conEntrate);
     if (conEntrate) colonne.append(colonna('Entrate', voci.filter(v => v.tipo === 'entrata'), t.entrate));
     colonne.append(colonna('Uscite', voci.filter(v => v.tipo !== 'entrata'), t.uscite));

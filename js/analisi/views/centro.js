@@ -186,6 +186,11 @@ export async function renderCentro(view, id, ctx) {
     }
 
     clear(colonne);
+    // Un centro di sole uscite si legge dal riepilogo per categoria (che
+    // si apre sui fornitori e sui dettagli): le centinaia di righe sotto
+    // non aggiungono niente. Vuoto, invece, l'elenco resta per il ➕.
+    colonne.hidden = !conEntrate && tutte.length > 0;
+    if (colonne.hidden) return;
     colonne.classList.toggle('solo', !conEntrate);
     if (conEntrate) colonne.append(colonna('Entrate', 'entrata', voci.filter(v => v.tipo === 'entrata'), t.entrate));
     colonne.append(colonna('Uscite', 'uscita', voci.filter(v => v.tipo !== 'entrata'), t.uscite));
