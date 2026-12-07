@@ -180,23 +180,70 @@ export function graficoAndamento(punti, { titolo = '', mostraEntrate = true } = 
 // ---------- dove vanno i soldi: una barra per categoria ----------
 // Barre orizzontali di un colore solo: l'identità la dà il nome scritto
 // accanto, non il colore. Ogni riga porta importo e quota in chiaro.
+//
+// Ogni riga si apre (un <details>, quindi anche da tastiera) e mostra da
+// chi viene quel totale: le controparti con importo e numero di movimenti
+// e, se la categoria ha il dettaglio dopo « / » (vedi perCategoria), una
+// riga per dettaglio — per esempio un mezzo — che a sua volta si apre
+// sulle proprie controparti.
+const quotaPct = q => `${(q * 100).toLocaleString('it-IT', { maximumFractionDigits: 1 })}%`;
+const movimentiN = n => `${n} ${n === 1 ? 'movimento' : 'movimenti'}`;
+
+function rigaCategoria(nome, r, larghezza, colore, quota, classe = '') {
+  const d = el(`<details class="an-cat-d ${classe}">
+    <summary class="an-cat-r${r.senza ? ' senza' : ''}">
+      <span class="an-cat-n"><span class="an-cat-chev" aria-hidden="true">›</span><span class="an-cat-t"></span></span>
+      <span class="an-cat-b"><i class="${colore}" style="width:${larghezza.toFixed(1)}%"></i></span>
+      <b class="an-cat-v">${esc(fmtEuro(r.importo))}</b>
+      <span class="an-cat-q">${quotaPct(quota)}</span>
+    </summary>
+    <div class="an-cat-dett"></div>
+  </details>`);
+  d.querySelector('.an-cat-t').textContent = nome;
+  d.querySelector('summary').title = `${nome}: ${fmtEuro(r.importo)} · ${movimentiN(r.n)} — premi per il dettaglio`;
+  return d;
+}
+
+function elencoControparti(fornitori, etichetta) {
+  const box = el(`<div class="an-forn">
+    <div class="an-cat-sez">${esc(etichetta)} (${fornitori.length})</div>
+    <ul></ul>
+  </div>`);
+  const ul = box.querySelector('ul');
+  for (const f of fornitori) {
+    const li = el(`<li${f.senza ? ' class="senza"' : ''}><span class="an-forn-n"></span>
+      <span class="an-forn-m">${esc(movimentiN(f.n))}</span>
+      <b class="an-forn-v">${esc(fmtEuro(f.importo))}</b></li>`);
+    li.querySelector('.an-forn-n').textContent = f.nome;
+    ul.appendChild(li);
+  }
+  return box;
+}
+
 export function graficoCategorie(righe, { titolo = '', tipo = 'uscita' } = {}) {
   const box = el(`<div class="an-graf">
     <div class="an-graf-testa"><div class="an-graf-titolo">${esc(titolo)}</div></div>
     <div class="an-cat"></div>
   </div>`);
   const lista = box.querySelector('.an-cat');
+  const colore = tipo === 'entrata' ? 'entrate' : 'uscite';
+  const etichetta = tipo === 'entrata' ? 'Da chi' : 'Fornitori';
   const max = Math.max(0.01, ...righe.map(r => r.importo));
   for (const r of righe) {
-    const w = Math.max(0.5, (r.importo / max) * 100);
-    const riga = el(`<div class="an-cat-r${r.senza ? ' senza' : ''}" tabindex="0">
-      <span class="an-cat-n"></span>
-      <span class="an-cat-b"><i class="${tipo === 'entrata' ? 'entrate' : 'uscite'}" style="width:${w.toFixed(1)}%"></i></span>
-      <b class="an-cat-v">${esc(fmtEuro(r.importo))}</b>
-      <span class="an-cat-q">${(r.quota * 100).toLocaleString('it-IT', { maximumFractionDigits: 1 })}%</span>
-    </div>`);
-    riga.querySelector('.an-cat-n').textContent = r.categoria;
-    riga.title = `${r.categoria}: ${fmtEuro(r.importo)} · ${r.n} ${r.n === 1 ? 'movimento' : 'movimenti'}`;
+    const riga = rigaCategoria(r.categoria, r, Math.max(0.5, (r.importo / max) * 100), colore, r.quota);
+    const dett = riga.querySelector('.an-cat-dett');
+    const sotto = r.sotto || [];
+    if (sotto.length) {
+      const maxS = Math.max(0.01, ...sotto.map(s => s.importo));
+      const sez = el(`<div class="an-sotto"><div class="an-cat-sez">Dettaglio (${sotto.length})</div></div>`);
+      for (const s of sotto) {
+        const rs = rigaCategoria(s.nome, s, Math.max(0.5, (s.importo / maxS) * 100), colore, s.quota, 'sub');
+        rs.querySelector('.an-cat-dett').appendChild(elencoControparti(s.fornitori || [], etichetta));
+        sez.appendChild(rs);
+      }
+      dett.appendChild(sez);
+    }
+    dett.appendChild(elencoControparti(r.fornitori || [], etichetta));
     lista.appendChild(riga);
   }
   return box;

@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   vociDi, totaliDi, quadro, nelPeriodo, anni, perAnno, perMese, perCategoria, categorieUsate, SENZA_CATEGORIA, ultimaModifica,
+  SENZA_DETTAGLIO, SENZA_FORNITORE, partiCategoria,
 } from '../js/analisi/calc.js';
 import { rigaMovimento } from '../js/analisi/data/store.js';
 
@@ -139,6 +140,27 @@ prova('le categorie si sommano ignorando maiuscole e spazi, la più pesante prim
   uguale(r[1].n, 2);
   uguale(Math.round(r.reduce((s, x) => s + x.quota, 0) * 1000), 1000, 'le quote fanno il 100%');
   uguale(perCategoria(vs, 'entrata').map(x => x.categoria), ['Convenzione'], 'le entrate per conto loro');
+});
+
+prova('il dettaglio dopo « / » resta dentro la sua voce, con i fornitori di ogni riga', () => {
+  const vs = [
+    mov('a', 'c1', 'uscita', 300, '2026-01-01', { categoria: 'Manutenzione mezzi / CRI 613 AD', controparte: 'Officina A' }),
+    mov('b', 'c1', 'uscita', 100, '2026-01-02', { categoria: 'manutenzione mezzi / cri 613 ad', controparte: 'officina a' }),
+    mov('c', 'c1', 'uscita', 50, '2026-01-03', { categoria: 'Manutenzione mezzi / CRI 994 AC', controparte: 'Gomme B' }),
+    mov('d', 'c1', 'uscita', 20, '2026-01-04', { categoria: 'Manutenzione mezzi', controparte: 'Ricambi C' }),
+    mov('e', 'c1', 'uscita', 500, '2026-01-05', { categoria: 'Luce/gas' }),
+  ];
+  const r = perCategoria(vs, 'uscita');
+  uguale(r.map(x => x.categoria), ['Luce/gas', 'Manutenzione mezzi'], '«Luce/gas» senza spazi non si divide');
+  const man = r[1];
+  uguale(man.importo, 470);
+  uguale(man.sotto.map(s => [s.nome, s.importo]), [['CRI 613 AD', 400], ['CRI 994 AC', 50], [SENZA_DETTAGLIO, 20]],
+    'una riga per mezzo, maiuscole ignorate, e quella senza dettaglio in fondo');
+  uguale(man.sotto[0].fornitori, [{ nome: 'Officina A', importo: 400, n: 2, senza: false }]);
+  uguale(man.fornitori.map(f => f.nome), ['Officina A', 'Gomme B', 'Ricambi C']);
+  uguale(r[0].sotto, [], 'senza dettaglio nessuna sottoriga');
+  uguale(r[0].fornitori.map(f => f.nome), [SENZA_FORNITORE], 'la controparte mancante si vede');
+  uguale(partiCategoria(' Manutenzione  mezzi /  CRI 613 AD '), ['Manutenzione mezzi', 'CRI 613 AD']);
 });
 
 prova('le categorie suggerite sono una per nome, in ordine alfabetico', () => {

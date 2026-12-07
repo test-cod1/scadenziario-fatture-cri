@@ -117,21 +117,69 @@ export const chiaveCategoria = c => String(c || '').trim().replace(/\s+/g, ' ').
 // Le voci di un verso raggruppate per categoria, dalla più pesante, con la
 // quota sul totale. «Senza categoria» va sempre in fondo, qualunque sia il
 // suo peso: è lavoro da fare, non una categoria.
+//
+// Una categoria può avere un dettaglio dopo « / »: «Manutenzione mezzi /
+// CRI 613 AD» conta nella voce «Manutenzione mezzi», e dentro la voce il
+// mezzo è una riga a sé (`sotto`). Serve la barra con uno spazio per parte,
+// così «Luce/gas» resta una categoria sola. Ogni voce e ogni riga di
+// dettaglio portano le controparti che le compongono (`fornitori`): chi
+// legge un totale deve poter vedere da chi viene.
 export function perCategoria(voci, tipo = 'uscita') {
   const g = new Map();
   let tot = 0;
   for (const v of voci) {
     if ((v.tipo === 'entrata') !== (tipo === 'entrata')) continue;
-    const k = chiaveCategoria(v.categoria);
-    if (!g.has(k)) g.set(k, { categoria: k ? String(v.categoria).trim().replace(/\s+/g, ' ') : SENZA_CATEGORIA, cent: 0, n: 0, senza: !k });
+    const [principale, dettaglio] = partiCategoria(v.categoria);
+    const k = chiaveCategoria(principale);
+    if (!g.has(k)) g.set(k, { categoria: k ? principale : SENZA_CATEGORIA, cent: 0, n: 0, senza: !k, fornitori: gruppi(), sotto: new Map(), conDettaglio: false });
     const r = g.get(k);
     const c = Math.round(euro(v) * 100);
     r.cent += c; r.n++; tot += c;
+    r.fornitori.aggiungi(v.controparte, c, SENZA_FORNITORE);
+    if (dettaglio) r.conDettaglio = true;
+    const ks = chiaveCategoria(dettaglio);
+    if (!r.sotto.has(ks)) r.sotto.set(ks, { nome: ks ? dettaglio : SENZA_DETTAGLIO, cent: 0, n: 0, vuoto: !ks, fornitori: gruppi() });
+    const s = r.sotto.get(ks);
+    s.cent += c; s.n++;
+    s.fornitori.aggiungi(v.controparte, c, SENZA_FORNITORE);
   }
   return [...g.values()]
-    .map(r => ({ categoria: r.categoria, importo: r.cent / 100, n: r.n, quota: tot ? r.cent / tot : 0, senza: r.senza }))
+    .map(r => ({
+      categoria: r.categoria, importo: r.cent / 100, n: r.n, quota: tot ? r.cent / tot : 0, senza: r.senza,
+      fornitori: fornitoriDi(r.fornitori),
+      sotto: !r.conDettaglio ? [] : [...r.sotto.values()].sort(ordina).map(s => ({
+        nome: s.nome, importo: s.cent / 100, n: s.n, quota: r.cent ? s.cent / r.cent : 0, senza: s.vuoto, fornitori: fornitoriDi(s.fornitori),
+      })),
+    }))
     .sort((a, b) => (a.senza - b.senza) || b.importo - a.importo || a.categoria.localeCompare(b.categoria, 'it'));
 }
+
+export const SENZA_DETTAGLIO = 'Senza dettaglio';
+export const SENZA_FORNITORE = 'Controparte non indicata';
+
+// «Manutenzione mezzi / CRI 613 AD» → ['Manutenzione mezzi', 'CRI 613 AD'].
+export function partiCategoria(categoria) {
+  const s = String(categoria || '').trim().replace(/\s+/g, ' ');
+  const i = s.indexOf(' / ');
+  return i < 0 ? [s, ''] : [s.slice(0, i).trim(), s.slice(i + 3).trim()];
+}
+
+// Somme in centesimi per nome (maiuscole e spazi non contano), per le
+// controparti di una voce. Quelle senza nome vanno in fondo.
+function gruppi() {
+  const g = new Map();
+  return {
+    aggiungi(nome, cent, vuoto) {
+      const k = chiaveCategoria(nome);
+      if (!g.has(k)) g.set(k, { nome: k ? String(nome).trim().replace(/\s+/g, ' ') : vuoto, cent: 0, n: 0, vuoto: !k });
+      const r = g.get(k);
+      r.cent += cent; r.n++;
+    },
+    righe: () => [...g.values()],
+  };
+}
+const ordina = (a, b) => (a.vuoto - b.vuoto) || b.cent - a.cent || a.nome.localeCompare(b.nome, 'it');
+const fornitoriDi = f => f.righe().sort(ordina).map(r => ({ nome: r.nome, importo: r.cent / 100, n: r.n, senza: r.vuoto }));
 
 // Le categorie già usate, per i suggerimenti del modulo: una per chiave,
 // in ordine alfabetico.
