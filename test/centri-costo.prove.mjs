@@ -163,6 +163,20 @@ prova('il dettaglio dopo « / » resta dentro la sua voce, con i fornitori di og
   uguale(partiCategoria(' Manutenzione  mezzi /  CRI 613 AD '), ['Manutenzione mezzi', 'CRI 613 AD']);
 });
 
+prova('ogni voce ha il mese per mese, con la parte di ogni riga di dettaglio', () => {
+  const vs = [
+    mov('a', 'c1', 'uscita', 1000, '2026-02-10', { categoria: 'Costo del personale / Netti' }),
+    mov('b', 'c1', 'uscita', 400, '2026-02-16', { categoria: 'Costo del personale / F24' }),
+    mov('c', 'c1', 'uscita', 900, '2026-01-12', { categoria: 'Costo del personale / Netti' }),
+    mov('d', 'c1', 'uscita', 5, '', { categoria: 'Costo del personale / F24' }),
+  ];
+  const [p] = perCategoria(vs, 'uscita');
+  uguale(p.mesi.map(m => [m.mese, m.importo, m.n]), [['2026-01', 900, 1], ['2026-02', 1400, 2], ['', 5, 1]],
+    'in ordine di calendario, senza data in fondo');
+  uguale(p.mesi[1].sotto, { netti: 1000, f24: 400 });
+  uguale(p.sotto.map(s => s.chiave), ['netti', 'f24']);
+});
+
 prova('le categorie suggerite sono una per nome, in ordine alfabetico', () => {
   uguale(categorieUsate([{ categoria: 'carburante' }, { categoria: 'Assicurazione' }, { categoria: 'Carburante' }, {}]),
     ['Assicurazione', 'carburante']);

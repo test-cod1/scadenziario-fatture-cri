@@ -131,25 +131,31 @@ export function perCategoria(voci, tipo = 'uscita') {
     if ((v.tipo === 'entrata') !== (tipo === 'entrata')) continue;
     const [principale, dettaglio] = partiCategoria(v.categoria);
     const k = chiaveCategoria(principale);
-    if (!g.has(k)) g.set(k, { categoria: k ? principale : SENZA_CATEGORIA, cent: 0, n: 0, senza: !k, fornitori: gruppi(), sotto: new Map(), conDettaglio: false });
+    if (!g.has(k)) g.set(k, { categoria: k ? principale : SENZA_CATEGORIA, cent: 0, n: 0, senza: !k, fornitori: gruppi(), sotto: new Map(), conDettaglio: false, mesi: new Map() });
     const r = g.get(k);
     const c = Math.round(euro(v) * 100);
     r.cent += c; r.n++; tot += c;
     r.fornitori.aggiungi(v.controparte, c, SENZA_FORNITORE);
     if (dettaglio) r.conDettaglio = true;
     const ks = chiaveCategoria(dettaglio);
-    if (!r.sotto.has(ks)) r.sotto.set(ks, { nome: ks ? dettaglio : SENZA_DETTAGLIO, cent: 0, n: 0, vuoto: !ks, fornitori: gruppi() });
+    if (!r.sotto.has(ks)) r.sotto.set(ks, { chiave: ks, nome: ks ? dettaglio : SENZA_DETTAGLIO, cent: 0, n: 0, vuoto: !ks, fornitori: gruppi() });
     const s = r.sotto.get(ks);
     s.cent += c; s.n++;
     s.fornitori.aggiungi(v.controparte, c, SENZA_FORNITORE);
+    const km = /^\d{4}-\d{2}/.test(v.data || '') ? v.data.slice(0, 7) : '';
+    if (!r.mesi.has(km)) r.mesi.set(km, { mese: km, cent: 0, n: 0, sotto: new Map() });
+    const m = r.mesi.get(km);
+    m.cent += c; m.n++;
+    m.sotto.set(ks, (m.sotto.get(ks) || 0) + c);
   }
   return [...g.values()]
     .map(r => ({
       categoria: r.categoria, importo: r.cent / 100, n: r.n, quota: tot ? r.cent / tot : 0, senza: r.senza,
       fornitori: fornitoriDi(r.fornitori),
       sotto: !r.conDettaglio ? [] : [...r.sotto.values()].sort(ordina).map(s => ({
-        nome: s.nome, importo: s.cent / 100, n: s.n, quota: r.cent ? s.cent / r.cent : 0, senza: s.vuoto, fornitori: fornitoriDi(s.fornitori),
+        chiave: s.chiave, nome: s.nome, importo: s.cent / 100, n: s.n, quota: r.cent ? s.cent / r.cent : 0, senza: s.vuoto, fornitori: fornitoriDi(s.fornitori),
       })),
+      mesi: mesiDi(r.mesi),
     }))
     .sort((a, b) => (a.senza - b.senza) || b.importo - a.importo || a.categoria.localeCompare(b.categoria, 'it'));
 }
@@ -178,6 +184,11 @@ function gruppi() {
     righe: () => [...g.values()],
   };
 }
+// I mesi di una voce in ordine di calendario, quelli senza data in fondo;
+// per ogni mese il totale e la parte di ogni riga di dettaglio (per chiave).
+const mesiDi = mesi => [...mesi.values()]
+  .sort((a, b) => (!a.mese - !b.mese) || a.mese.localeCompare(b.mese))
+  .map(m => ({ mese: m.mese, importo: m.cent / 100, n: m.n, sotto: Object.fromEntries([...m.sotto].map(([k, c]) => [k, c / 100])) }));
 const ordina = (a, b) => (a.vuoto - b.vuoto) || b.cent - a.cent || a.nome.localeCompare(b.nome, 'it');
 const fornitoriDi = f => f.righe().sort(ordina).map(r => ({ nome: r.nome, importo: r.cent / 100, n: r.n, senza: r.vuoto }));
 

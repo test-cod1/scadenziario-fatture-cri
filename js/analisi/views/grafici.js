@@ -220,6 +220,34 @@ function elencoControparti(fornitori, etichetta) {
   return box;
 }
 
+// Mese per mese di una voce: una riga per mese con il totale e, se la voce
+// ha poche righe di dettaglio (fino a 5), una colonna per ciascuna — per
+// esempio netti, F24 e tirocini del costo del personale. Con più righe la
+// tabella non ci starebbe: resta il solo totale.
+const nomeMeseAnno = k => k ? `${MESI_LUNGHI[Number(k.slice(5, 7)) - 1]} ${k.slice(0, 4)}` : 'Senza data';
+
+function tabellaMesi(r) {
+  const cols = (r.sotto || []).length >= 2 && r.sotto.length <= 5 ? r.sotto : [];
+  const box = el(`<details class="an-mesi">
+    <summary class="an-cat-sez">Mese per mese (${r.mesi.length})</summary>
+    <div class="an-mesi-wrap"><table class="tbl an-mesi-t">
+      <thead><tr><th>Mese</th>${cols.map(c => `<th class="num">${esc(c.nome)}</th>`).join('')}<th class="num">Totale</th><th class="num">Mov.</th></tr></thead>
+      <tbody></tbody>
+      <tfoot><tr><th>Totale</th>${cols.map(c => `<th class="num">${esc(fmtEuro(c.importo))}</th>`).join('')}<th class="num">${esc(fmtEuro(r.importo))}</th><th class="num">${r.n}</th></tr></tfoot>
+    </table></div>
+  </details>`);
+  const corpo = box.querySelector('tbody');
+  for (const m of r.mesi) {
+    corpo.appendChild(el(`<table><tr>
+      <td>${esc(nomeMeseAnno(m.mese))}</td>
+      ${cols.map(c => `<td class="num">${m.sotto[c.chiave] ? esc(fmtEuro(m.sotto[c.chiave])) : '<span class="muted">—</span>'}</td>`).join('')}
+      <td class="num"><b>${esc(fmtEuro(m.importo))}</b></td>
+      <td class="num muted">${m.n}</td>
+    </tr></table>`).querySelector('tr'));
+  }
+  return box;
+}
+
 export function graficoCategorie(righe, { titolo = '', tipo = 'uscita' } = {}) {
   const box = el(`<div class="an-graf">
     <div class="an-graf-testa"><div class="an-graf-titolo">${esc(titolo)}</div></div>
@@ -243,6 +271,7 @@ export function graficoCategorie(righe, { titolo = '', tipo = 'uscita' } = {}) {
       }
       dett.appendChild(sez);
     }
+    if ((r.mesi || []).length >= 2) dett.appendChild(tabellaMesi(r));
     dett.appendChild(elencoControparti(r.fornitori || [], etichetta));
     lista.appendChild(riga);
   }

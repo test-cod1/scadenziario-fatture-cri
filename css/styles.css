@@ -1034,6 +1034,18 @@ tr.str-inattivo td{opacity:.6}
 .an-sotto{display:flex;flex-direction:column;gap:8px}
 .an-cat-d.sub .an-cat-r{font-size:12.5px}
 .an-cat-sez{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:4px}
+.an-mesi{margin-bottom:12px}
+.an-mesi>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px}
+.an-mesi>summary::-webkit-details-marker{display:none}
+.an-mesi>summary::before{content:'›';display:inline-block;font-size:14px;transition:transform .15s}
+.an-mesi[open]>summary::before{transform:rotate(90deg)}
+.an-mesi-wrap{overflow-x:auto}
+table.tbl.an-mesi-t{font-size:12.5px}
+table.tbl.an-mesi-t td,table.tbl.an-mesi-t th{padding:5px 6px;white-space:nowrap}
+table.tbl.an-mesi-t thead th{font-size:10.5px;white-space:normal;vertical-align:bottom;line-height:1.25}
+table.tbl.an-mesi-t .num{text-align:right;font-variant-numeric:tabular-nums}
+table.tbl.an-mesi-t tbody tr:hover td{cursor:default}
+table.tbl.an-mesi-t tfoot th{border-top:2px solid var(--line);border-bottom:0;color:var(--ink);font-size:12.5px;text-transform:none;letter-spacing:0}
 .an-forn ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .an-forn li{display:grid;grid-template-columns:1fr auto 96px;gap:10px;align-items:baseline;font-size:12.5px;padding:4px 0;border-bottom:1px dashed var(--line)}
 .an-forn li:last-child{border-bottom:0}
