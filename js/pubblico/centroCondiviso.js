@@ -87,14 +87,14 @@ function disegnaPagina(centro, movimenti, lettoIl) {
     const quanti = n => `${n} ${n === 1 ? 'movimento' : 'movimenti'} ${nomePeriodo(stato.anno)}`;
     barra.querySelector('[data-nota]').textContent = `${movimenti.length} movimenti in tutto`;
 
+    // Come nel portale: un centro senza entrate mostra solo le uscite.
+    const conEntrate = movimenti.some(v => v.tipo === 'entrata');
     clear(stats);
     stats.append(
-      card('ok', 'Entrate', fmtEuro(t.entrate), quanti(t.nEntrate)),
+      ...(conEntrate ? [card('ok', 'Entrate', fmtEuro(t.entrate), quanti(t.nEntrate))] : []),
       card('warn', 'Uscite', fmtEuro(t.uscite), quanti(t.nUscite)),
-      card(t.saldo < 0 ? 'danger' : 'ok', 'Saldo', fmtEuro(t.saldo), 'entrate meno uscite'),
+      ...(conEntrate ? [card(t.saldo < 0 ? 'danger' : 'ok', 'Saldo', fmtEuro(t.saldo), 'entrate meno uscite')] : []),
     );
-
-    const conEntrate = movimenti.some(v => v.tipo === 'entrata');
     const corpoAnni = quadroAnni.firstElementChild;
     clear(corpoAnni);
     quadroAnni.hidden = !movimenti.length;
@@ -119,10 +119,9 @@ function disegnaPagina(centro, movimenti, lettoIl) {
     }
 
     clear(colonne);
-    colonne.append(
-      colonna('Entrate', voci.filter(v => v.tipo === 'entrata'), t.entrate),
-      colonna('Uscite', voci.filter(v => v.tipo !== 'entrata'), t.uscite),
-    );
+    colonne.classList.toggle('solo', !conEntrate);
+    if (conEntrate) colonne.append(colonna('Entrate', voci.filter(v => v.tipo === 'entrata'), t.entrate));
+    colonne.append(colonna('Uscite', voci.filter(v => v.tipo !== 'entrata'), t.uscite));
   }
 
   function colonna(titolo, voci, totale) {

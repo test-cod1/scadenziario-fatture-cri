@@ -966,6 +966,7 @@ tr.str-inattivo td{opacity:.6}
 /* Il conto di una singola attività: entrate e uscite affiancate, perché
    il senso di quella pagina è il confronto fra le due. */
 .cc-colonne{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+.cc-colonne.solo{grid-template-columns:1fr}
 .cc-voci{display:flex;flex-direction:column;gap:8px}
 .cc-voce{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;
   padding-bottom:8px;border-bottom:1px solid var(--line)}

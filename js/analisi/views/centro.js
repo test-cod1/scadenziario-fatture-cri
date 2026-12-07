@@ -134,18 +134,21 @@ export async function renderCentro(view, id, ctx) {
     const t = totaliDi(voci);
     const quanti = n => `${n} ${n === 1 ? 'movimento' : 'movimenti'} ${nomePeriodo(stato.anno)}`;
 
-    clear(stats);
-    stats.append(
-      card('ok', 'Entrate', fmtEuro(t.entrate), quanti(t.nEntrate)),
-      card('warn', 'Uscite', fmtEuro(t.uscite), quanti(t.nUscite)),
-      card(t.saldo < 0 ? 'danger' : 'ok', 'Saldo', fmtEuro(t.saldo), t.saldo < 0 ? 'l’attività è in perdita' : 'entrate meno uscite'),
-    );
-
     // Il confronto fra gli anni si fa sempre su tutti, anche quando sopra
     // ne è scelto uno: la riga scelta è evidenziata, le altre restano lì
     // come termine di paragone.
     const tutte = vociDi(centro.id, dati.movimenti);
+    // Un centro che non ha mai avuto entrate serve a guardare le spese
+    // (come «Generale»): niente riquadri Entrate e Saldo, niente colonna
+    // vuota. La prima entrata registrata li fa ricomparire.
     const conEntrate = tutte.some(v => v.tipo === 'entrata');
+
+    clear(stats);
+    stats.append(
+      ...(conEntrate ? [card('ok', 'Entrate', fmtEuro(t.entrate), quanti(t.nEntrate))] : []),
+      card('warn', 'Uscite', fmtEuro(t.uscite), quanti(t.nUscite)),
+      ...(conEntrate ? [card(t.saldo < 0 ? 'danger' : 'ok', 'Saldo', fmtEuro(t.saldo), t.saldo < 0 ? 'l’attività è in perdita' : 'entrate meno uscite')] : []),
+    );
     const corpoAnni = quadroAnni.querySelector('.card-b');
     clear(corpoAnni);
     quadroAnni.hidden = !tutte.length;
@@ -178,10 +181,9 @@ export async function renderCentro(view, id, ctx) {
     }
 
     clear(colonne);
-    colonne.append(
-      colonna('Entrate', 'entrata', voci.filter(v => v.tipo === 'entrata'), t.entrate),
-      colonna('Uscite', 'uscita', voci.filter(v => v.tipo !== 'entrata'), t.uscite),
-    );
+    colonne.classList.toggle('solo', !conEntrate);
+    if (conEntrate) colonne.append(colonna('Entrate', 'entrata', voci.filter(v => v.tipo === 'entrata'), t.entrate));
+    colonne.append(colonna('Uscite', 'uscita', voci.filter(v => v.tipo !== 'entrata'), t.uscite));
   }
 
   function card(classe, k, v, s) {
