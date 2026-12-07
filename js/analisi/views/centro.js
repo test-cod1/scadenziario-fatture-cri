@@ -166,8 +166,13 @@ export async function renderCentro(view, id, ctx) {
         : perAnno(tutte).filter(r => r.anno).reverse().map(r => ({
           etichetta: r.anno, titolo: r.anno, entrate: r.entrate, uscite: r.uscite,
         }));
+      // Anno per anno con un anno solo è una barra sola, che ripete il
+      // totale qui sopra: il grafico si toglie e le categorie prendono la
+      // larghezza intera. Scegliendo l'anno torna il mese per mese.
+      const unSoloAnno = !stato.anno && andamento.length <= 1;
+      grafici.classList.toggle('solo', unSoloAnno);
       const sinistra = el('<div class="card"><div class="card-b"></div></div>');
-      sinistra.firstElementChild.appendChild(graficoAndamento(andamento, {
+      if (!unSoloAnno) sinistra.firstElementChild.appendChild(graficoAndamento(andamento, {
         // Con una serie sola la legenda non serve: la dice il titolo.
         titolo: `${conEntrate ? 'Entrate e uscite' : 'Uscite'} ${stato.anno ? `mese per mese, ${stato.anno}` : 'per anno'}`,
         mostraEntrate: conEntrate,
@@ -177,7 +182,7 @@ export async function renderCentro(view, id, ctx) {
       const catE = perCategoria(voci, 'entrata');
       if (catU.length) destra.firstElementChild.appendChild(graficoCategorie(catU, { titolo: `Uscite per categoria ${nomePeriodo(stato.anno)}` }));
       if (catE.length) destra.firstElementChild.appendChild(graficoCategorie(catE, { titolo: `Entrate per categoria ${nomePeriodo(stato.anno)}`, tipo: 'entrata' }));
-      grafici.append(sinistra, destra);
+      grafici.append(...(unSoloAnno ? [] : [sinistra]), destra);
     }
 
     clear(colonne);

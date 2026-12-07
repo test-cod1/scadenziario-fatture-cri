@@ -106,8 +106,11 @@ function disegnaPagina(centro, movimenti, lettoIl) {
       const andamento = stato.anno
         ? perMese(voci, stato.anno).map(m => ({ etichetta: MESI_BREVI[m.mese], titolo: `${nomeMese(m.mese)} ${stato.anno}`, entrate: m.entrate, uscite: m.uscite }))
         : perAnno(movimenti).filter(r => r.anno).reverse().map(r => ({ etichetta: r.anno, titolo: r.anno, entrate: r.entrate, uscite: r.uscite }));
+      // Come nel portale: con un anno solo il grafico anno per anno non c'è.
+      const unSoloAnno = !stato.anno && andamento.length <= 1;
+      grafici.classList.toggle('solo', unSoloAnno);
       const sx = el('<div class="card"><div class="card-b"></div></div>');
-      sx.firstElementChild.appendChild(graficoAndamento(andamento, {
+      if (!unSoloAnno) sx.firstElementChild.appendChild(graficoAndamento(andamento, {
         titolo: `${conEntrate ? 'Entrate e uscite' : 'Uscite'} ${stato.anno ? `mese per mese, ${stato.anno}` : 'per anno'}`,
         mostraEntrate: conEntrate,
       }));
@@ -115,7 +118,7 @@ function disegnaPagina(centro, movimenti, lettoIl) {
       const catU = perCategoria(voci, 'uscita'), catE = perCategoria(voci, 'entrata');
       if (catU.length) dx.firstElementChild.appendChild(graficoCategorie(catU, { titolo: `Uscite per categoria ${nomePeriodo(stato.anno)}` }));
       if (catE.length) dx.firstElementChild.appendChild(graficoCategorie(catE, { titolo: `Entrate per categoria ${nomePeriodo(stato.anno)}`, tipo: 'entrata' }));
-      grafici.append(sx, dx);
+      grafici.append(...(unSoloAnno ? [] : [sx]), dx);
     }
 
     clear(colonne);
