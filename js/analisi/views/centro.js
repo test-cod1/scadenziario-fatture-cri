@@ -151,8 +151,11 @@ export async function renderCentro(view, id, ctx) {
     );
     const corpoAnni = quadroAnni.querySelector('.card-b');
     clear(corpoAnni);
-    quadroAnni.hidden = !tutte.length;
-    if (tutte.length) corpoAnni.appendChild(tabellaAnni(perAnno(tutte), stato.anno, scegliAnno, { mostraEntrate: conEntrate }));
+    // Con un anno solo (e nessun movimento senza data) la tabella ha una
+    // riga che ripete i riquadri qui sopra, e non c'è niente da confrontare.
+    const righeAnni = perAnno(tutte);
+    quadroAnni.hidden = righeAnni.length <= 1;
+    if (!quadroAnni.hidden) corpoAnni.appendChild(tabellaAnni(righeAnni, stato.anno, scegliAnno, { mostraEntrate: conEntrate }));
 
     clear(grafici);
     grafici.hidden = !voci.length;

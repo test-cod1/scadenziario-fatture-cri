@@ -97,8 +97,10 @@ function disegnaPagina(centro, movimenti, lettoIl) {
     );
     const corpoAnni = quadroAnni.firstElementChild;
     clear(corpoAnni);
-    quadroAnni.hidden = !movimenti.length;
-    if (movimenti.length) corpoAnni.appendChild(tabellaAnni(perAnno(movimenti), stato.anno, scegliAnno, { mostraEntrate: conEntrate }));
+    // Come nel portale: con un anno solo la tabella anno per anno non c'è.
+    const righeAnni = perAnno(movimenti);
+    quadroAnni.hidden = righeAnni.length <= 1;
+    if (!quadroAnni.hidden) corpoAnni.appendChild(tabellaAnni(righeAnni, stato.anno, scegliAnno, { mostraEntrate: conEntrate }));
 
     clear(grafici);
     grafici.hidden = !voci.length;
