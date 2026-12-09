@@ -84,7 +84,8 @@ insert into public.sezioni (id, etichetta, ordine) values
   ('scadenze',     'Scadenze',              8),
   ('patenti',      'Patenti',               9),
   ('sturline',     'Progetto Sturline',    10),
-  ('procedure',    'Procedure',            11)
+  ('procedure',    'Procedure',            11),
+  ('accoglienza',  'Gestione Sturline',    12)
 on conflict (id) do update set etichetta = excluded.etichetta, ordine = excluded.ordine;
 
 -- ---------- AUTORIZZAZIONI (utente x sezione x ruolo) ----------
@@ -2746,6 +2747,153 @@ create trigger telegram_aggiornamenti_pulizia after insert on public.telegram_ag
 alter table public.centri_costo add column if not exists link_scade_il date;
 
 -- ============================================================
+--  Sezione Gestione Sturline (vedi patch-2026-12-09-gestione-sturline.sql;
+--  la riga in public.sezioni è nell'elenco in cima al file)
+-- ============================================================
+-- Serve al vincolo «niente sovrapposizioni nella stessa stanza».
+create extension if not exists btree_gist with schema extensions;
+
+-- 2. Stanze ----------------------------------------------------------------
+create table if not exists public.sturline_stanze (
+  id text primary key check (id ~ '^[A-Z0-9]{1,8}$'),
+  villa text not null check (btrim(villa) <> ''),
+  nome text not null check (btrim(nome) <> ''),
+  ordine integer not null default 0,
+  letti integer check (letti is null or letti between 0 and 20),
+  ferma boolean not null default false,
+  note text,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.sturline_stanze enable row level security;
+drop policy if exists sturline_stanze_read on public.sturline_stanze;
+create policy sturline_stanze_read on public.sturline_stanze for select
+  using (public.accede_a('accoglienza'));
+drop policy if exists sturline_stanze_insert on public.sturline_stanze;
+create policy sturline_stanze_insert on public.sturline_stanze for insert
+  with check (public.e_admin_sezione('accoglienza'));
+drop policy if exists sturline_stanze_update on public.sturline_stanze;
+create policy sturline_stanze_update on public.sturline_stanze for update
+  using (public.e_admin_sezione('accoglienza')) with check (public.e_admin_sezione('accoglienza'));
+
+-- Le stanze di partenza (dall'elenco del 09/12/2026). Si inseriscono solo
+-- se mancano: rieseguire la patch non cancella le modifiche fatte dall'app.
+-- 2 A e 7 A sono ferme; i letti di 2 A non erano indicati. La villa B è
+-- tutta ferma: i letti si scrivono quando le stanze riaprono.
+insert into public.sturline_stanze (id, villa, nome, ordine, letti, ferma) values
+  ('A',   'Villa A', 'A',     1, 4,    false),
+  ('B',   'Villa A', 'B',     2, 3,    false),
+  ('C',   'Villa A', 'C',     3, 3,    false),
+  ('1A',  'Villa A', '1 A',   4, 3,    false),
+  ('2A',  'Villa A', '2 A',   5, null, true),
+  ('3A',  'Villa A', '3 A',   6, 2,    false),
+  ('4A',  'Villa A', '4 A',   7, 2,    false),
+  ('5A',  'Villa A', '5 A',   8, 2,    false),
+  ('6A',  'Villa A', '6 A',   9, 3,    false),
+  ('7A',  'Villa A', '7 A',  10, null, true),
+  ('8A',  'Villa A', '8 A',  11, 3,    false),
+  ('9A',  'Villa A', '9 A',  12, 2,    false),
+  ('10A', 'Villa A', '10 A', 13, 3,    false),
+  ('1B',  'Villa B', '1 B',  21, null, true),
+  ('2B',  'Villa B', '2 B',  22, null, true),
+  ('3B',  'Villa B', '3 B',  23, null, true),
+  ('4B',  'Villa B', '4 B',  24, null, true),
+  ('5B',  'Villa B', '5 B',  25, null, true),
+  ('6B',  'Villa B', '6 B',  26, null, true),
+  ('7B',  'Villa B', '7 B',  27, null, true)
+on conflict (id) do nothing;
+
+-- 3. Prenotazioni ----------------------------------------------------------
+create table if not exists public.sturline_prenotazioni (
+  id uuid primary key default gen_random_uuid(),
+  -- null = lista d'attesa
+  stanza_id text references public.sturline_stanze(id) on update cascade on delete restrict,
+  famiglia text not null check (btrim(famiglia) <> ''),
+  telefono text,
+  persone integer not null default 1 check (persone between 1 and 20),
+  paziente text,
+  reparto text,
+  arrivo date not null,
+  partenza date check (partenza is null or partenza > arrivo),
+  stato text not null default 'confermata'
+    check (stato in ('da_confermare', 'confermata', 'annullata')),
+  note text,
+  created_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists idx_sturline_pren_arrivo on public.sturline_prenotazioni(arrivo);
+create index if not exists idx_sturline_pren_stanza on public.sturline_prenotazioni(stanza_id);
+
+-- Due famiglie nella stessa stanza negli stessi giorni: le annullate e la
+-- lista d'attesa non contano. Partenza vuota = fino a nuovo avviso.
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'sturline_pren_no_sovrapposte') then
+    alter table public.sturline_prenotazioni add constraint sturline_pren_no_sovrapposte
+      exclude using gist (stanza_id with =, daterange(arrivo, partenza, '[)') with &&)
+      where (stanza_id is not null and stato <> 'annullata');
+  end if;
+end $$;
+
+alter table public.sturline_prenotazioni enable row level security;
+drop policy if exists sturline_pren_read on public.sturline_prenotazioni;
+create policy sturline_pren_read on public.sturline_prenotazioni for select
+  using (public.accede_a('accoglienza'));
+drop policy if exists sturline_pren_insert on public.sturline_prenotazioni;
+create policy sturline_pren_insert on public.sturline_prenotazioni for insert
+  with check (public.accede_a('accoglienza'));
+drop policy if exists sturline_pren_update on public.sturline_prenotazioni;
+create policy sturline_pren_update on public.sturline_prenotazioni for update
+  using (public.accede_a('accoglienza')) with check (public.accede_a('accoglienza'));
+drop policy if exists sturline_pren_delete on public.sturline_prenotazioni;
+create policy sturline_pren_delete on public.sturline_prenotazioni for delete
+  using (public.e_admin_sezione('accoglienza')
+         or (public.accede_a('accoglienza') and created_by = auth.uid()
+             and created_at > now() - interval '15 minutes'));
+
+-- In una stanza ferma non si prenota. Vale quando la stanza si sceglie o
+-- si cambia: una prenotazione già fatta non si blocca se poi la stanza
+-- viene fermata (la pagina la segnala, e si sposta a mano).
+create or replace function public.trg_sturline_stanza_ferma()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if new.stanza_id is not null and new.stato <> 'annullata'
+     and (tg_op = 'INSERT' or new.stanza_id is distinct from old.stanza_id)
+     and exists (select 1 from public.sturline_stanze s where s.id = new.stanza_id and s.ferma) then
+    raise exception 'La stanza % è ferma: non si può prenotare.', new.stanza_id
+      using errcode = 'P0001';
+  end if;
+  return new;
+end; $$;
+drop trigger if exists on_sturline_pren_ferma on public.sturline_prenotazioni;
+create trigger on_sturline_pren_ferma before insert or update on public.sturline_prenotazioni
+  for each row execute procedure public.trg_sturline_stanza_ferma();
+
+-- Autore, creazione, registro (la rete del lettore è nel blocco in fondo) ----------------------
+do $$
+declare t text;
+begin
+  if to_regprocedure('public.trg_forza_autore()') is not null then
+    drop trigger if exists on_sturline_prenotazioni_autore on public.sturline_prenotazioni;
+    create trigger on_sturline_prenotazioni_autore before insert or update on public.sturline_prenotazioni
+      for each row execute procedure public.trg_forza_autore();
+  end if;
+  if to_regprocedure('public.trg_blocca_creazione()') is not null then
+    drop trigger if exists on_sturline_prenotazioni_creazione on public.sturline_prenotazioni;
+    create trigger on_sturline_prenotazioni_creazione before insert or update on public.sturline_prenotazioni
+      for each row execute procedure public.trg_blocca_creazione();
+  end if;
+  if to_regprocedure('public.trg_registro()') is not null then
+    foreach t in array array['sturline_stanze', 'sturline_prenotazioni'] loop
+      execute format('drop trigger if exists on_%1$s_registro on public.%1$I', t);
+      execute format('create trigger on_%1$s_registro after insert or update or delete on public.%1$I
+                      for each row execute procedure public.trg_registro()', t);
+    end loop;
+  end if;
+end $$;
+
+-- ============================================================
 --  SOLA VISUALIZZAZIONE (patch-2026-11-27-sola-lettura.sql)
 --  Il ruolo di sezione 'lettore' vede tutto e non scrive nulla: tre
 --  policy RESTRICTIVE per tabella, in AND con quelle di scrittura.
@@ -2776,7 +2924,8 @@ begin
       ('centri_costo', 'analisi'), ('movimenti_analisi', 'analisi'),
       ('scadenze', 'scadenze'),
       ('richieste_patenti', 'patenti'),
-      ('procedure_operative', 'procedure'), ('procedure_cartelle', 'procedure')
+      ('procedure_operative', 'procedure'), ('procedure_cartelle', 'procedure'),
+      ('sturline_stanze', 'accoglienza'), ('sturline_prenotazioni', 'accoglienza')
     ) as t(tabella, sezione)
   loop
     if to_regclass('public.' || r.tabella) is null then continue; end if;

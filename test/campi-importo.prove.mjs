@@ -24,6 +24,8 @@ const INTERI_AMMESSI = {
   'js/views/impostazioni.js': ['id="giorni"'],                            // giorni di scadenza
   'js/views/promemoria.js': ['id="giorni"'],                              // giorni di anticipo
   'js/scadenze/views/scheda.js': ['id="f-preavviso"'],                    // giorni di preavviso
+  'js/accoglienza/views/scheda.js': ['id="f-persone"'],                   // numero di persone
+  'js/accoglienza/views/stanze.js': ['data-letti'],                       // letti di una stanza
 };
 
 function fileJs(dir, out = []) {

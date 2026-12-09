@@ -53,7 +53,7 @@ prova('ogni tabella creata da una patch sta anche in schema.sql', () => {
 prova('ogni sezione del portale è nell’elenco che schema.sql scrive in public.sezioni', async () => {
   const { ID_SEZIONI } = await import('../js/sezioniIds.js');
   const blocco = schema.slice(schema.indexOf('insert into public.sezioni'));
-  const mancanti = ID_SEZIONI.filter(id => !new RegExp(`\\('${id}'`).test(blocco.slice(0, 600)));
+  const mancanti = ID_SEZIONI.filter(id => !new RegExp(`\\('${id}'`).test(blocco.slice(0, 900)));
   uguale(mancanti, [], 'sezioni che il codice conosce e schema.sql no');
 });
 

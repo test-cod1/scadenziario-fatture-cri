@@ -576,6 +576,10 @@ async function route() {
       const { renderSturline } = await import('./sturline/sezione.js');
       return await disegna(z => renderSturline(z, ctx, sub, param));
     }
+    if (sezione.id === 'accoglienza') {
+      const { renderAccoglienza } = await import('./accoglienza/sezione.js');
+      return await disegna(z => renderAccoglienza(z, ctx, sub, param));
+    }
     if (sezione.id === 'procedure') {
       const { renderProcedure } = await import('./procedure/sezione.js');
       return await disegna(z => renderProcedure(z, ctx, sub, param));

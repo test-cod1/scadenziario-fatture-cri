@@ -29,4 +29,5 @@ export const ID_SEZIONI = [
   'patenti',
   'sturline',
   'procedure',
+  'accoglienza',
 ];

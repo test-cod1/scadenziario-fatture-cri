@@ -51,6 +51,10 @@ const ICONE = {
   // una sequenza di cose da fare, nell'ordine giusto.
   procedure: `<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <rect x="6" y="5" width="24" height="28" rx="3"/><path d="M13 3h10v5H13z"/><path d="m11 15 2 2 3-3M19 16h6M11 24l2 2 3-3M19 25h6"/></svg>`,
+  // Un letto visto di fianco, con il cuscino: la sezione è l'accoglienza
+  // delle famiglie nelle stanze delle ville di Via Sturla.
+  accoglienza: `<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M3 8v22M3 24h30v6M33 24v-5a4 4 0 0 0-4-4H15v9"/><rect x="6" y="16" width="7" height="5" rx="2"/></svg>`,
 };
 
 export const SEZIONI = [
@@ -269,6 +273,29 @@ export const SEZIONI = [
     ],
     tour: () => import('./tour/procedure.js'),
     icona: ICONE.procedure,
+  },
+  {
+    // L'id non è «sturline»: quello è il Progetto Sturline (le idee per il
+    // recupero delle ville). Questa è la gestione di tutti i giorni delle
+    // stanze già aperte e delle famiglie che ci stanno.
+    id: 'accoglienza',
+    label: 'Gestione Sturline',
+    descrizione: 'Le stanze delle ville di Via Sturla e le prenotazioni delle famiglie seguite dal Gaslini.',
+    emoji: '🛏️',
+    // Un marrone caldo: non si confonde con il verde del Progetto Sturline
+    // né con le altre card della home.
+    colore: '#7c2d12',
+    ombra: 'rgba(124,45,18,.22)',
+    tipo: 'interna',
+    home: '#/accoglienza/tabellone',
+    menu: [
+      { id: 'tabellone', icon: '🗓️', label: 'Tabellone' },
+      { id: 'prenotazioni', icon: '📋', label: 'Prenotazioni', attivoAnche: ['prenotazione'] },
+      { id: 'nuova', icon: '➕', label: 'Nuova prenotazione', scrive: true },
+      { id: 'stanze', icon: '🛏️', label: 'Stanze' },
+    ],
+    tour: () => import('./tour/accoglienza.js'),
+    icona: ICONE.accoglienza,
   },
 ];
 

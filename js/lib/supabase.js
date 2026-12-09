@@ -106,6 +106,7 @@ const TABELLE_SEZIONE = {
   scadenze: ['scadenze'],
   patenti: ['richieste_patenti'],
   procedure: ['procedure_operative', 'procedure_cartelle'],
+  accoglienza: ['sturline_stanze', 'sturline_prenotazioni'],
 };
 // dati_fatturazione è di più sezioni insieme (la sezione sta nella riga).
 const TABELLE_CONDIVISE = ['dati_fatturazione'];

@@ -49,6 +49,8 @@ const TABELLE = {
   richieste_patenti: ['Patenti', 'Richiesta'],
   procedure_operative: ['Procedure', 'Procedura'],
   procedure_cartelle: ['Procedure', 'Card'],
+  sturline_stanze: ['Gestione Sturline', 'Stanza'],
+  sturline_prenotazioni: ['Gestione Sturline', 'Prenotazione'],
 };
 // Tabelle condivise fra più sezioni: valore della colonna `sezione` della
 // riga → sezione del registro.
