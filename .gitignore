@@ -7,3 +7,6 @@ dist/
 # Dati reali (registri di fatturazione, import): restano in backup/dati-supabase,
 # mai nel repository.
 supabase/*.csv
+
+# Elaborazioni con dati reali (confronti, riepiloghi, import): restano fuori dal repository.
+elaborati/
