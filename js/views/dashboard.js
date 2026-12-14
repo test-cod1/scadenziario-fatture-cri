@@ -3,7 +3,7 @@ import { el, plurale, clear, esc, fmtDate, fmtEuro, giorniDa, debounce, toast, r
 import { FILTRO_FORNITORE_KEY, leggiFiltroSoggetto, nelSoggetto } from '../lib/filtriReport.js';
 import { CAMPO_DECIMALE } from '../lib/importi.js';
 import { ordinaRighe, prossimoOrdinamento, thOrdinabile, collegaOrdinamento } from '../lib/ordinaTabella.js';
-import { selezionabile, totaleSelezione, potaSelezione } from '../lib/selezioneFatture.js';
+import { selezionabile, totaleSelezione, potaSelezione, causalePagamento } from '../lib/selezioneFatture.js';
 
 // L'editor della fattura (con la lettura degli XML e l'anteprima dei file) e
 // l'export Excel/PDF (con il generatore xlsx e lo zip) si caricano al primo
@@ -353,6 +353,7 @@ export async function renderDashboard(view, ctx) {
     zona.hidden = !scelte.length;
     if (!scelte.length) return;
     const t = totaleSelezione(scelte);
+    const causale = causalePagamento(scelte);
     const idVisibili = new Set(visibili.map(f => f.id));
     const nascoste = scelte.filter(f => !idVisibili.has(f.id)).length;
     const dettagli = [];
@@ -362,9 +363,11 @@ export async function renderDashboard(view, ctx) {
       <div class="barra-selezione-testo">
         <div><b>${t.n === 1 ? '1 fattura selezionata' : t.n + ' fatture selezionate'}</b> · Totale da pagare <b class="barra-selezione-totale">${fmtEuro(t.residuo)}</b></div>
         ${dettagli.length ? `<div class="barra-selezione-nota">${dettagli.join(' · ')}</div>` : ''}
+        <div class="barra-selezione-causale">Causale: <span>${esc(causale)}</span></div>
       </div>
       <div class="barra-selezione-azioni">
         <button type="button" class="btn sm" data-copia title="Copia la cifra per incollarla nel bonifico">📋 Copia importo</button>
+        <button type="button" class="btn sm" data-copia-causale title="Copia la causale per incollarla nel bonifico">📋 Copia causale</button>
         <button type="button" class="btn ghost sm" data-svuota>Deseleziona</button>
         <button type="button" class="btn primary sm" data-paga data-scrive title="Registra un pagamento per ciascuna fattura selezionata">✓ Segna come ${t.n === 1 ? 'pagata' : 'pagate'}</button>
       </div>
@@ -377,6 +380,10 @@ export async function renderDashboard(view, ctx) {
       const cifra = t.residuo.toFixed(2).replace('.', ',');
       try { await navigator.clipboard.writeText(cifra); toast(`Copiato: ${cifra}`); }
       catch { toast('Copia non riuscita: seleziona la cifra a mano.', 'err'); }
+    });
+    zona.querySelector('[data-copia-causale]').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(causale); toast('Causale copiata'); }
+      catch { toast('Copia non riuscita: seleziona la causale a mano.', 'err'); }
     });
   }
 

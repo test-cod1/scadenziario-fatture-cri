@@ -87,3 +87,28 @@ prova('la nota dice che il pagamento fa parte di un bonifico unico', () => {
   uguale(notaPagamentoUnico(4, 3082.5), 'Pagamento unico di 4 fatture, totale 3082,50 €');
   uguale(notaPagamentoUnico(2, 10, 'CRO 123'), 'Pagamento unico di 2 fatture, totale 10,00 € — CRO 123');
 });
+
+gruppo('Causale del bonifico');
+
+const { causalePagamento } = await import(pathToFileURL(RADICE + '/js/lib/selezioneFatture.js').href);
+
+prova('una fattura: «Pagamento ft. n del gg/mm/aaaa»', () => {
+  uguale(causalePagamento([{ numero_fattura: '12', data_fattura: '2026-11-03' }]), 'Pagamento ft. 12 del 03/11/2026');
+});
+
+prova('più fatture: elencate in ordine di data', () => {
+  uguale(causalePagamento([
+    { numero_fattura: '15/A', data_fattura: '2026-11-05' },
+    { numero_fattura: '12', data_fattura: '2026-11-03' },
+  ]), 'Pagamento ft. 12 del 03/11/2026, ft. 15/A del 05/11/2026');
+});
+
+prova('numero o data mancanti restano fuori; le rate F24 si chiamano F24', () => {
+  uguale(causalePagamento([{ numero_fattura: '', data_fattura: '2026-11-03' }]), 'Pagamento ft. del 03/11/2026');
+  uguale(causalePagamento([{ numero_fattura: '7', data_fattura: null }]), 'Pagamento ft. 7');
+  uguale(causalePagamento([{ tipo_documento: 'f24', numero_fattura: '', data_fattura: '2026-12-16' }]), 'Pagamento F24 del 16/12/2026');
+});
+
+prova('nessuna fattura: causale vuota', () => {
+  uguale(causalePagamento([]), '');
+});

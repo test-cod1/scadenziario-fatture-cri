@@ -57,3 +57,25 @@ export function potaSelezione(ids, righe) {
   for (const id of [...ids]) if (!valide.has(id)) ids.delete(id);
   return ids;
 }
+
+// Causale del bonifico per le fatture scelte, da copiare nell'home banking:
+// «Pagamento ft. 12 del 03/11/2026», e con più fatture
+// «Pagamento ft. 12 del 03/11/2026, ft. 15 del 05/11/2026» (in ordine di
+// data). Una rata F24 non è una fattura: si scrive «F24». Numero o data
+// mancanti si lasciano fuori invece di scrivere «—».
+export function causalePagamento(righe) {
+  const data = (iso) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
+  };
+  const voci = [...righe]
+    .sort((a, b) => String(a.data_fattura || '').localeCompare(String(b.data_fattura || ''))
+      || String(a.numero_fattura || '').localeCompare(String(b.numero_fattura || ''), 'it', { numeric: true }))
+    .map(f => {
+      const tipo = f.tipo_documento === 'f24' ? 'F24' : 'ft.';
+      const numero = String(f.numero_fattura || '').trim();
+      const giorno = data(f.data_fattura);
+      return [tipo, numero && (tipo === 'F24' ? 'n. ' + numero : numero), giorno && 'del ' + giorno].filter(Boolean).join(' ');
+    });
+  return voci.length ? 'Pagamento ' + voci.join(', ') : '';
+}
