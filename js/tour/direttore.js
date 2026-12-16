@@ -46,6 +46,19 @@ export function passi(ctx) {
       },
     },
     {
+      scrive: true,
+      hash: '#/direttore/giornata',
+      selettore: '.dir-gio-nuova',
+      titolo: 'La giornata: la tua to-do list',
+      testo: 'Gli impegni dicono cosa c\'è da fare; la giornata dice cosa fai tu in un giorno preciso. La sera metti in fila le cose di domani — scritte qui o prese con «Dagli impegni» — e il giorno dopo le spunti. Dopo le 17 la pagina si apre già su domani. Il piano è tuo: i colleghi non lo vedono.',
+    },
+    {
+      scrive: true,
+      selettore: '.dir-gio-barra',
+      titolo: 'Un giorno alla volta',
+      testo: 'Con le frecce passi al giorno prima o dopo, o salti a oggi e domani. Le attività che non hai spuntato nei giorni scorsi compaiono in fondo, fra le «rimaste indietro», pronte da riportare nella giornata con un clic.',
+    },
+    {
       hash: '#/direttore/calendario',
       selettore: '.dir-cal',
       titolo: 'Le stesse scadenze, sul calendario',

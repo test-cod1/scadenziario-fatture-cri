@@ -896,6 +896,61 @@ tr.str-inattivo td{opacity:.6}
 .dir-cal-giorno-testa h2::first-letter{text-transform:uppercase}
 .dir-cal-invito{color:var(--ink-soft);font-size:13.5px;margin:10px 0}
 .dir-cal-coda{margin-top:14px}
+.dir-cal-giorno-azioni{display:flex;gap:8px;flex-wrap:wrap}
+
+/* ---------- Direttore: la giornata ----------
+   La to-do list di un giorno. Riusa le righe dell'elenco degli impegni
+   (.dir-riga, .dir-spunta) perché la spunta deve essere la stessa in
+   tutte e due le pagine: stesso posto, stesso gesto. */
+.dir-gio-barra .dir-cal-mese b{min-width:15em;text-transform:none}
+.dir-gio-barra .dir-cal-mese b::first-letter{text-transform:uppercase}
+.dir-gio-rel{display:inline-block;margin-right:4px;padding:1px 8px;border-radius:999px;
+  background:var(--info-soft);color:var(--info);font-size:12px;text-transform:uppercase;letter-spacing:.03em}
+.dir-gio-barra input[type=date]{width:auto}
+
+.dir-gio-avanz{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:12px 16px;margin-bottom:14px}
+.dir-gio-avanz-testo{font-size:14px;margin-bottom:8px}
+.dir-gio-barretta{height:8px;border-radius:999px;background:var(--bg);overflow:hidden}
+.dir-gio-barretta span{display:block;height:100%;background:var(--info);border-radius:999px;transition:width .3s}
+.dir-gio-avanz.completa{border-color:var(--ok);background:var(--ok-soft)}
+.dir-gio-avanz.completa .dir-gio-barretta span{background:var(--ok)}
+
+.dir-gio-nuova{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.dir-gio-nuova input{flex:1 1 260px;min-width:0}
+
+/* Nella giornata la riga è più asciutta: niente dettagli, e il testo si
+   spunta anche cliccandolo. */
+.dir-gio-riga{align-items:center;padding:10px 14px}
+.dir-gio-riga .dir-corpo{cursor:default}
+.dir-gio-riga .dir-titolo{cursor:pointer}
+.dir-gio-riga .dir-chip{margin-top:6px}
+.dir-gio-riga .dir-spunta{margin-top:0}
+.dir-gio-riga.fatta .dir-titolo{text-decoration:line-through;text-decoration-color:var(--ink-soft)}
+.dir-gio-modifica{width:100%}
+a.chip.dir-gio-link{text-decoration:none;color:var(--info);border-color:var(--info-soft)}
+a.chip.dir-gio-link:hover{background:var(--info-soft)}
+
+.dir-gio-indietro{margin-top:26px;padding-top:16px;border-top:1px dashed var(--line)}
+.dir-gio-arretrata{background:var(--bg)}
+.dir-gio-arretrata>.chip{white-space:nowrap}
+
+.dir-gio-scelta input{width:100%;margin-bottom:12px}
+.dir-gio-scelta-lista{display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow:auto}
+.dir-gio-scelta-voce{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;
+  padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);
+  color:var(--ink);font:inherit;cursor:pointer}
+.dir-gio-scelta-voce:hover{border-color:var(--info)}
+.dir-gio-scelta-voce .segno{flex:none;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;
+  background:var(--info-soft);color:var(--info);font-weight:700}
+.dir-gio-scelta-voce .testo{display:flex;flex-direction:column;gap:6px;min-width:0}
+.dir-gio-scelta-voce.presa{opacity:.6;cursor:default}
+.dir-gio-scelta-voce.presa .segno{background:var(--ok-soft);color:var(--ok)}
+
+@media (max-width:560px){
+  .dir-gio-barra .dir-cal-mese b{min-width:0}
+  .dir-gio-riga .dir-azioni{flex-wrap:wrap}
+}
 
 /* ---------- Scadenze: il calendario ----------
    La griglia è quella del Direttore; cambiano i colori, che seguono lo

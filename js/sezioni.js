@@ -161,7 +161,7 @@ export const SEZIONI = [
   {
     id: 'direttore',
     label: 'Direttore',
-    descrizione: 'Gli impegni della direzione, per urgenza, importanza e scadenza, e le idee da valutare.',
+    descrizione: 'Gli impegni della direzione, per urgenza, importanza e scadenza, la to-do list di ogni giornata e le idee da valutare.',
     emoji: '🧭',
     colore: '#1e40af',
     ombra: 'rgba(30,64,175,.22)',
@@ -169,6 +169,9 @@ export const SEZIONI = [
     home: '#/direttore/impegni',
     menu: [
       { id: 'impegni', icon: '🗒️', label: 'Impegni', attivoAnche: ['impegno'] },
+      // Il piano del giorno è personale e si scrive soltanto: chi ha la
+      // sezione in sola visualizzazione non ne ha uno, quindi niente voce.
+      { id: 'giornata', icon: '✅', label: 'Giornata', scrive: true },
       { id: 'calendario', icon: '📅', label: 'Calendario' },
       { id: 'idee', icon: '💡', label: 'Idee' },
       { id: 'nuovo', icon: '➕', label: 'Nuovo impegno', scrive: true },

@@ -76,6 +76,7 @@ begin
       ('dipendenti_straordinari', 'straordinari'), ('straordinari', 'straordinari'),
       ('impostazioni_straordinari', 'straordinari'),
       ('impegni_direttore', 'direttore'), ('idee_direttore', 'direttore'),
+      ('piano_direttore', 'direttore'),
       ('centri_costo', 'analisi'), ('movimenti_analisi', 'analisi'),
       ('scadenze', 'scadenze'),
       ('richieste_patenti', 'patenti'),

@@ -2364,6 +2364,42 @@ create trigger on_idee_autore before insert or update on public.idee_direttore
   for each row execute procedure public.trg_idee_autore();
 revoke all on function public.trg_idee_autore() from public, anon, authenticated;
 
+-- ============================================================
+--  Giornata del Direttore: la to-do list di un giorno
+--  (vedi patch-2026-12-16-giornata-direttore.sql)
+--  Ognuno vede e tocca solo il proprio piano: gli impegni sono la
+--  scrivania condivisa, la giornata è come ci si organizza.
+-- ============================================================
+create table if not exists public.piano_direttore (
+  id uuid primary key default gen_random_uuid(),
+  utente_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  giorno date not null,
+  testo text not null check (btrim(testo) <> '' and length(testo) <= 500),
+  -- L'impegno da cui viene l'attività: spuntarla non chiude l'impegno.
+  impegno_id uuid references public.impegni_direttore(id) on delete set null,
+  ordine integer not null default 0,
+  fatto boolean not null default false,
+  fatto_il timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists idx_piano_dir_giorno on public.piano_direttore(utente_id, giorno);
+
+alter table public.piano_direttore enable row level security;
+drop policy if exists piano_dir_read on public.piano_direttore;
+create policy piano_dir_read on public.piano_direttore for select
+  using (public.accede_a('direttore') and utente_id = auth.uid());
+drop policy if exists piano_dir_insert on public.piano_direttore;
+create policy piano_dir_insert on public.piano_direttore for insert
+  with check (public.accede_a('direttore') and utente_id = auth.uid());
+drop policy if exists piano_dir_update on public.piano_direttore;
+create policy piano_dir_update on public.piano_direttore for update
+  using (public.accede_a('direttore') and utente_id = auth.uid())
+  with check (public.accede_a('direttore') and utente_id = auth.uid());
+drop policy if exists piano_dir_delete on public.piano_direttore;
+create policy piano_dir_delete on public.piano_direttore for delete
+  using (public.accede_a('direttore') and utente_id = auth.uid());
+
 -- Data di creazione scritta dal database (patch-2026-11-30-sicurezza.sql):
 -- la finestra dei 15 minuti per eliminare si misura su questa, e un client
 -- che potesse riscriverla cancellerebbe quando vuole. Come
@@ -2387,7 +2423,7 @@ begin
   foreach t in array array[
     'clienti_assistenze','clienti_formazione',
     'dipendenti_straordinari','straordinari',
-    'impegni_direttore','idee_direttore',
+    'impegni_direttore','idee_direttore','piano_direttore',
     'movimenti_analisi'
   ] loop
     if to_regclass('public.' || t) is null then continue; end if;
@@ -2921,6 +2957,7 @@ begin
       ('dipendenti_straordinari', 'straordinari'), ('straordinari', 'straordinari'),
       ('impostazioni_straordinari', 'straordinari'),
       ('impegni_direttore', 'direttore'), ('idee_direttore', 'direttore'),
+      ('piano_direttore', 'direttore'),
       ('centri_costo', 'analisi'), ('movimenti_analisi', 'analisi'),
       ('scadenze', 'scadenze'),
       ('richieste_patenti', 'patenti'),

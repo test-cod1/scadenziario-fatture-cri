@@ -138,7 +138,10 @@ export async function renderCalendario(view, ctx, mese) {
     const del = perGiorno(visibili(), oggi).get(scelto) || [];
     pannello.appendChild(el(`<div class="dir-cal-giorno-testa">
       <h2>${esc(nomeGiorno(scelto))}${scelto === oggi ? ' <span class="chip info">oggi</span>' : ''}</h2>
-      <a class="btn sm" href="#/direttore/nuovo/${esc(scelto)}" data-scrive>➕ Impegno in questa data</a>
+      <span class="dir-cal-giorno-azioni">
+        <a class="btn sm" href="#/direttore/giornata/${esc(scelto)}" data-scrive>✅ Giornata</a>
+        <a class="btn sm" href="#/direttore/nuovo/${esc(scelto)}" data-scrive>➕ Impegno in questa data</a>
+      </span>
     </div>`));
 
     if (!del.length) {

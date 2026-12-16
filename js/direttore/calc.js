@@ -212,3 +212,63 @@ export function giornoLocale(istante, fuso) {
   const v = (tipo) => parti.find(p => p.type === tipo).value;
   return `${v('year')}-${v('month')}-${v('day')}`;
 }
+
+// ---------- la giornata ----------
+//  La to-do list di un giorno (js/direttore/views/giornata.js). Le date
+//  sono 'YYYY-MM-DD' come le scadenze, e si spostano in UTC per la stessa
+//  ragione: sommare millisecondi a una data locale salta o ripete un
+//  giorno al cambio dell'ora.
+
+// Dopo quest'ora la giornata si apre già su domani: la sera è il momento
+// in cui si prepara il giorno dopo, e oggi ormai è andato com'è andato.
+export const ORA_DOMANI = 17;
+
+export function spostaGiorno(iso, delta) {
+  const [a, m, g] = String(iso).split('-').map(Number);
+  return new Date(Date.UTC(a, m - 1, g + delta)).toISOString().slice(0, 10);
+}
+
+export function giornoValido(iso) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso || ''))) return false;
+  const [a, m, g] = iso.split('-').map(Number);
+  const d = new Date(Date.UTC(a, m - 1, g));
+  return d.getUTCFullYear() === a && d.getUTCMonth() === m - 1 && d.getUTCDate() === g;
+}
+
+// Il giorno su cui si apre la pagina quando non se ne chiede uno.
+export function giornoDiPartenza(adesso = new Date()) {
+  const oggi = `${adesso.getFullYear()}-${String(adesso.getMonth() + 1).padStart(2, '0')}-${String(adesso.getDate()).padStart(2, '0')}`;
+  return adesso.getHours() >= ORA_DOMANI ? spostaGiorno(oggi, 1) : oggi;
+}
+
+// Come si chiama il giorno rispetto a oggi: «oggi», «domani», «ieri», o
+// nessun nome (allora basta la data per esteso).
+export function nomeRelativo(iso, oggi = oggiISO()) {
+  const g = giorniAllaScadenza(iso, oggi);
+  if (g === 0) return 'oggi';
+  if (g === 1) return 'domani';
+  if (g === -1) return 'ieri';
+  return '';
+}
+
+export function riepilogoGiornata(voci) {
+  const totale = (voci || []).length;
+  const fatte = (voci || []).filter(v => v.fatto).length;
+  return { totale, fatte, mancanti: totale - fatte, percento: totale ? Math.round(fatte * 100 / totale) : 0 };
+}
+
+// Sposta una voce di una posizione (su = -1, giù = +1) e restituisce il
+// nuovo elenco. Agli estremi non fa niente: la prima non sale oltre.
+export function spostaVoce(voci, id, verso) {
+  const i = voci.findIndex(v => v.id === id);
+  const j = i + verso;
+  if (i < 0 || j < 0 || j >= voci.length) return [...voci];
+  const nuove = [...voci];
+  [nuove[i], nuove[j]] = [nuove[j], nuove[i]];
+  return nuove;
+}
+
+// Il numero d'ordine per una voce messa in fondo.
+export function prossimoOrdine(voci) {
+  return (voci || []).reduce((m, v) => Math.max(m, Number(v.ordine) || 0), -1) + 1;
+}

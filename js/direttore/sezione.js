@@ -26,6 +26,12 @@ export async function renderDirettore(view, ctx, sub, param) {
     const { renderCalendario } = await import('./views/calendario.js');
     return renderCalendario(view, ctxD, param);
   }
+  // La giornata: la to-do list di un giorno. Il parametro, se c'è, è il
+  // giorno da aprire (dal calendario); senza, oggi — o domani, di sera.
+  if (sub === 'giornata') {
+    const { renderGiornata } = await import('./views/giornata.js');
+    return renderGiornata(view, ctxD, param);
+  }
   // Il parametro di «nuovo» è la data da cui si arriva: si clicca un giorno
   // sul calendario e la scheda si apre con quella scadenza già scritta.
   if (sub === 'idee') {

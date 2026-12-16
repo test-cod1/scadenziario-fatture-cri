@@ -101,7 +101,7 @@ const TABELLE_SEZIONE = {
   assistenze: ['preventivi_assistenze', 'impostazioni_assistenze', 'clienti_assistenze'],
   formazione: ['preventivi_formazione', 'clienti_formazione', 'impostazioni_formazione', 'corsi_formazione'],
   straordinari: ['dipendenti_straordinari', 'straordinari', 'impostazioni_straordinari'],
-  direttore: ['impegni_direttore', 'idee_direttore'],
+  direttore: ['impegni_direttore', 'idee_direttore', 'piano_direttore'],
   analisi: ['centri_costo', 'movimenti_analisi'],
   scadenze: ['scadenze'],
   patenti: ['richieste_patenti'],
